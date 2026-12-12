@@ -183,9 +183,9 @@ const effectivePhotos = (p: DbProduct, v: DbVariant | null, showShared: boolean)
   return showShared ? productPhotos(p) : [];
 };
 
-// No price on any size = made-to-order. Showroom samples stay where they are.
+// No price on any size = made-to-order. Showroom samples and spare parts stay where they are.
 const isCustom = (p: DbProduct) =>
-  p.category !== "sample" && activeVariants(p).every((v) => v.price == null);
+  p.category !== "sample" && p.category !== "spare-parts" && activeVariants(p).every((v) => v.price == null);
 
 async function uploadImage(file: File): Promise<string> {
   const form = new FormData();
@@ -2035,7 +2035,7 @@ export default function StockPage() {
                         <TableRow>
                           <TableCell colSpan={15} className="text-center text-xs text-[#9CA3AF] py-6">{t("ยังไม่มีขนาด กด \"เพิ่มขนาด\"", "No sizes yet — click Add size", "暂无规格，点击添加规格")}</TableCell>
                         </TableRow>
-                      )}
+                      )}โ
                     </TableBody>
                   </Table>
                 </div>

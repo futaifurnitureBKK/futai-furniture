@@ -1,21 +1,14 @@
 "use client";
 import { Fragment, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import {
-  Loader2, ShieldAlert, ShieldCheck, TrendingUp, LogOut, Radio,
+  Loader2, ShieldAlert, ShieldCheck, LogOut, Radio,
   CheckCircle2, XCircle, Users, Clock, History, Search, X, ChevronDown,
 } from "lucide-react";
-import {
-  AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
-} from "recharts";
 import { Button } from "@/components/ui/button";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
 import { useLanguage } from "@/store/language";
-import { SALESPEOPLE } from "@/lib/saved-quote-options";
-import { DateRangePicker } from "@/components/admin/date-range-picker";
-import type { Lead } from "@/types";
 
 interface Login {
   id: number;
@@ -64,8 +57,6 @@ const ACTION_META: Record<string, { th: string; color: string }> = {
 function goToLogin() {
   window.location.href = "/admin/login";
 }
-const NO_OWNER = "__none";
-
 function todayStr() {
   return new Date().toISOString().slice(0, 10);
 }
@@ -74,15 +65,6 @@ function daysAgoStr(n: number) {
   d.setDate(d.getDate() - n);
   return d.toISOString().slice(0, 10);
 }
-
-type RangeKey = "1D" | "5D" | "1M" | "5M" | "ALL";
-const RANGES: { key: RangeKey; days: number | null }[] = [
-  { key: "1D", days: 1 },
-  { key: "5D", days: 5 },
-  { key: "1M", days: 30 },
-  { key: "5M", days: 150 },
-  { key: "ALL", days: null },
-];
 
 // Trims a raw User-Agent string down to "Browser · OS" for a quick read —
 // this is an internal security log, not a full device-detection feature.
@@ -132,13 +114,6 @@ export default function AdminSecurityPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loadedAt, setLoadedAt] = useState(0);
-
-  const [leads, setLeads] = useState<Lead[]>([]);
-  const [leadsLoading, setLeadsLoading] = useState(false);
-  const [range, setRange] = useState<RangeKey>("1M");
-  const [selectedDate, setSelectedDate] = useState<string | null>(null);
-  const [customFrom, setCustomFrom] = useState<string | null>(null);
-  const [customTo, setCustomTo] = useState<string | null>(null);
 
   const [activity, setActivity] = useState<ActivityEntry[]>([]);
   const [activityLoading, setActivityLoading] = useState(false);
@@ -229,20 +204,6 @@ export default function AdminSecurityPage() {
     if (currentSessionId && removedIds.has(currentSessionId)) goToLogin();
   }
 
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      setLeadsLoading(true);
-      const res = await fetch("/api/admin/leads");
-      const data = await res.json();
-      if (!cancelled && res.ok) setLeads(data.leads);
-      setLeadsLoading(false);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
   // Fetched once (last 200 entries) and filtered client-side — plenty for
   // "who touched what recently".
   useEffect(() => {
@@ -258,51 +219,6 @@ export default function AdminSecurityPage() {
       cancelled = true;
     };
   }, []);
-
-  const rangeStart = useMemo(() => {
-    const days = RANGES.find((r) => r.key === range)?.days;
-    if (days != null) return daysAgoStr(days - 1);
-    const earliest = leads.reduce((min, l) => (l.lead_date < min ? l.lead_date : min), todayStr());
-    return earliest;
-  }, [range, leads]);
-
-  // "ALL" means every lead, so its upper bound follows the latest lead_date
-  // (in case one is future-dated) — every other preset stays capped at today.
-  const rangeEnd = useMemo(() => {
-    if (range !== "ALL") return todayStr();
-    return leads.reduce((max, l) => (l.lead_date > max ? l.lead_date : max), todayStr());
-  }, [range, leads]);
-
-  // A custom "จาก–ถึง" range (if both ends are picked) takes priority over a
-  // single picked date, which in turn takes priority over the preset range
-  // buttons — same three ways to land on a date scope as /admin/kpi.
-  const hasCustomRange = !!(customFrom && customTo);
-  const scopeFrom = hasCustomRange ? (customFrom as string) : selectedDate ?? rangeStart;
-  const scopeTo = hasCustomRange ? (customTo as string) : selectedDate ?? rangeEnd;
-
-  const rangeLeads = useMemo(
-    () => leads.filter((l) => l.lead_date >= scopeFrom && l.lead_date <= scopeTo),
-    [leads, scopeFrom, scopeTo]
-  );
-
-  const ownerSalesSummary = useMemo(() => {
-    const legacy = [...new Set(leads.map((l) => l.owner).filter((o): o is string => !!o && !SALESPEOPLE.includes(o)))];
-    const names = [...SALESPEOPLE, ...legacy, NO_OWNER];
-    return names.map((name) => {
-      const rows = rangeLeads.filter((l) => (name === NO_OWNER ? !l.owner : l.owner === name));
-      const converted = rows.filter((l) => l.status === "converted");
-      const revenue = converted.reduce((sum, l) => sum + (l.deal_value ?? 0), 0);
-      return {
-        name,
-        count: rows.length,
-        converted: converted.length,
-        rate: rows.length ? (converted.length / rows.length) * 100 : 0,
-        revenue,
-      };
-    });
-  }, [rangeLeads, leads]);
-
-  const scopeLabel = scopeFrom === scopeTo ? scopeFrom : `${scopeFrom} → ${scopeTo}`;
 
   const activityActors = useMemo(
     () => [...new Set(activity.map((a) => a.actor).filter((a): a is string => !!a))].sort(),
@@ -353,21 +269,6 @@ export default function AdminSecurityPage() {
       return { key, name: sessions[0].name, sessions, latest: sessions[0] };
     });
   }, [activeSessions]);
-
-  // Daily sales trend for the chart, over whatever date scope is active.
-  const dailySalesTrend = useMemo(() => {
-    const sums = new Map<string, number>();
-    const end = new Date(scopeTo);
-    for (let d = new Date(scopeFrom); d <= end; d.setDate(d.getDate() + 1)) {
-      sums.set(d.toISOString().slice(0, 10), 0);
-    }
-    leads
-      .filter((l) => l.status === "converted")
-      .forEach((l) => {
-        if (sums.has(l.lead_date)) sums.set(l.lead_date, (sums.get(l.lead_date) || 0) + (l.deal_value ?? 0));
-      });
-    return Array.from(sums.entries()).map(([date, total]) => ({ date, total }));
-  }, [leads, scopeFrom, scopeTo]);
 
   return (
     <div className="space-y-5">
@@ -637,153 +538,6 @@ export default function AdminSecurityPage() {
                 </div>
               )}
             </div>
-          </div>
-
-          <div className="bg-white rounded-xl shadow-sm overflow-hidden">
-            <div className="px-5 py-3 border-b border-[#E8E5E0] flex items-center justify-between gap-2 flex-wrap">
-              <div className="flex items-center gap-2">
-                <TrendingUp size={16} className="text-indigo-600" />
-                <p className="text-sm font-semibold text-[#1A1A1A]">
-                  {t("ยอดขายตามผู้ดูแล", "Sales by owner", "按负责人销售额")}
-                </p>
-              </div>
-              <div className="flex items-center gap-2 flex-wrap">
-                {RANGES.map((r) => (
-                  <button
-                    key={r.key}
-                    type="button"
-                    onClick={() => {
-                      setRange(r.key);
-                      setSelectedDate(null);
-                      setCustomFrom(null);
-                      setCustomTo(null);
-                    }}
-                    className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors ${
-                      !hasCustomRange && range === r.key ? "bg-[#1A1A1A] text-white" : "bg-[#F0EDE6] text-[#6B6B6B] hover:bg-[#E8E5E0]"
-                    }`}
-                  >
-                    {r.key}
-                  </button>
-                ))}
-                <DateRangePicker
-                  from={scopeFrom}
-                  to={scopeTo}
-                  onChange={(f, tt) => {
-                    setSelectedDate(null);
-                    setCustomFrom(f);
-                    setCustomTo(tt);
-                  }}
-                  onClear={() => {
-                    setSelectedDate(null);
-                    setCustomFrom(null);
-                    setCustomTo(null);
-                  }}
-                />
-              </div>
-            </div>
-            {leadsLoading ? (
-              <div className="py-10 text-center text-sm text-[#6B6B6B]">
-                <Loader2 size={18} className="mx-auto mb-2 animate-spin" />
-                {t("กำลังโหลด...", "Loading...", "加载中...")}
-              </div>
-            ) : (
-              <>
-                {dailySalesTrend.length > 0 && (
-                  <div className="px-5 pt-4" style={{ height: 220 }}>
-                    <ResponsiveContainer width="100%" height="100%">
-                      <AreaChart data={dailySalesTrend} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
-                        <defs>
-                          <linearGradient id="salesTrendFill" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stopColor="#6366F1" stopOpacity={0.25} />
-                            <stop offset="100%" stopColor="#6366F1" stopOpacity={0} />
-                          </linearGradient>
-                        </defs>
-                        <CartesianGrid vertical={false} stroke="#E8E5E0" />
-                        <XAxis
-                          dataKey="date"
-                          tick={{ fontSize: 11, fill: "#9CA3AF" }}
-                          axisLine={{ stroke: "#E8E5E0" }}
-                          tickLine={false}
-                          interval={Math.max(0, Math.ceil(dailySalesTrend.length / 7) - 1)}
-                        />
-                        <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#9CA3AF" }} axisLine={false} tickLine={false} />
-                        <Tooltip
-                          content={({ active, payload }) => {
-                            if (!active || !payload?.length) return null;
-                            const d = payload[0].payload as (typeof dailySalesTrend)[number];
-                            return (
-                              <div className="bg-white shadow-lg rounded-lg px-3 py-2 text-xs border border-[#E8E5E0]">
-                                <p className="font-semibold text-[#1A1A1A]">{d.date}</p>
-                                <p className="text-[#6B6B6B]">{t("ยอดขาย", "Sales", "销售额")} ฿{d.total.toLocaleString("th-TH")}</p>
-                              </div>
-                            );
-                          }}
-                        />
-                        <Area type="monotone" dataKey="total" stroke="#6366F1" strokeWidth={2} fill="url(#salesTrendFill)" />
-                      </AreaChart>
-                    </ResponsiveContainer>
-                  </div>
-                )}
-                <Table>
-                  <TableHeader>
-                    <TableRow className="bg-[#FAF7F2]">
-                      <TableHead className="text-xs">{t("ผู้ดูแล", "Owner", "负责人")}</TableHead>
-                      <TableHead className="text-xs text-right">{t("ลีด", "Leads", "线索")}</TableHead>
-                      <TableHead className="text-xs text-right">{t("ปิด", "Closed", "成交")}</TableHead>
-                      <TableHead className="text-xs text-right">{t("อัตรา", "Rate", "成交率")}</TableHead>
-                      <TableHead className="text-xs text-right">{t("ยอดขาย ฿", "Revenue ฿", "销售额 ฿")}</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    <TableRow className="bg-[#FAF7F2] font-semibold">
-                      <TableCell className="text-sm">{t("ทุกคน", "Everyone", "全部")}</TableCell>
-                      <TableCell className="text-sm text-right">{rangeLeads.length}</TableCell>
-                      <TableCell className="text-sm text-right">{rangeLeads.filter((l) => l.status === "converted").length}</TableCell>
-                      <TableCell className="text-sm text-right">
-                        {rangeLeads.length ? ((rangeLeads.filter((l) => l.status === "converted").length / rangeLeads.length) * 100).toFixed(0) : 0}%
-                      </TableCell>
-                      <TableCell className="text-sm text-right">
-                        {rangeLeads.some((l) => l.status === "converted") ? (
-                          <Link
-                            href={`/admin/AdminFutai/sales-detail?${new URLSearchParams({ owner: "all", from: scopeFrom, to: scopeTo }).toString()}`}
-                            target="_blank"
-                            className="underline decoration-dotted underline-offset-2 hover:text-[#C8102E]"
-                          >
-                            ฿{rangeLeads.filter((l) => l.status === "converted").reduce((sum, l) => sum + (l.deal_value ?? 0), 0).toLocaleString("th-TH")}
-                          </Link>
-                        ) : (
-                          "-"
-                        )}
-                      </TableCell>
-                    </TableRow>
-                    {ownerSalesSummary.map((o) => (
-                      <TableRow key={o.name} className="hover:bg-[#FAF7F2]/50">
-                        <TableCell className="text-sm">{o.name === NO_OWNER ? t("ยังไม่ระบุ", "Not set", "未设置") : o.name}</TableCell>
-                        <TableCell className="text-sm text-right">{o.count}</TableCell>
-                        <TableCell className="text-sm text-right">{o.converted}</TableCell>
-                        <TableCell className="text-sm text-right">{o.count ? `${o.rate.toFixed(0)}%` : "-"}</TableCell>
-                        <TableCell className="text-sm text-right">
-                          {o.revenue ? (
-                            <Link
-                              href={`/admin/AdminFutai/sales-detail?${new URLSearchParams({ owner: o.name, from: scopeFrom, to: scopeTo }).toString()}`}
-                              target="_blank"
-                              className="underline decoration-dotted underline-offset-2 hover:text-[#C8102E]"
-                            >
-                              ฿{o.revenue.toLocaleString("th-TH")}
-                            </Link>
-                          ) : (
-                            "-"
-                          )}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-                <p className="text-[10px] text-[#9CA3AF] px-5 py-2">
-                  {t(`ช่วง: ${scopeLabel}`, `Range: ${scopeLabel}`, `范围: ${scopeLabel}`)}
-                </p>
-              </>
-            )}
           </div>
 
           <div className="bg-white rounded-xl shadow-sm overflow-hidden">

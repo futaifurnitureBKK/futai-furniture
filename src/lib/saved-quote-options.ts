@@ -49,6 +49,7 @@ export const LOGIN_USERNAMES: { username: string; name: string }[] = [
   { username: "June", name: "K.June Fish" },
   { username: "P'Jie", name: "P'Jie" },
   { username: "อาหลาน", name: "อาหลาน" },
+  { username: "F.riti", name: "F" },
 ];
 
 export const PAYMENT_METHOD_META: Record<PaymentMethod, TriText> = {

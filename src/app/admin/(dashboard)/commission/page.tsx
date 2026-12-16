@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Wallet, Loader2, Users, Target, Percent, TrendingUp } from "lucide-react";
 import {
@@ -26,13 +26,9 @@ function daysAgoStr(n: number) {
   d.setDate(d.getDate() - n);
   return d.toISOString().slice(0, 10);
 }
-// "Complete" = converted lead whose payment is fully in — the only
-// payment-completion field a lead carries is paid_pct, so that's what the
-// ชำระครบแล้ว/未完成 split reads off. A converted-but-unpaid order still
-// shows up in the list (it's a real closed deal) but is left out of every
-// ฿ total below, since that money hasn't actually landed yet.
-function isComplete(l: Lead) {
-  return (l.paid_pct ?? 0) >= 100;
+interface PaymentEligibility {
+  leadId: number;
+  reason: string | null;
 }
 
 type RangeKey = "1D" | "5D" | "1M" | "5M" | "ALL";
@@ -105,6 +101,45 @@ export default function CommissionPage() {
     [leads, scopeFrom, scopeTo]
   );
 
+  // The real "fully paid" signal, reused from the existing commission-claim
+  // flow (/api/admin/commission/eligible — the same route the commission-
+  // claim page uses to decide what can be batched) instead of reading
+  // paid_pct directly. paid_pct is a manually-typed guess on the lead that
+  // often stays blank even after a quote-linked order is paid in full —
+  // nobody re-types the % by hand — which made owners who close deals
+  // through quotes show zero sales/commission here despite having real
+  // closed orders. This route checks the actual saved_quote_payments ledger
+  // against the quote's real total when a quote is linked, falling back to
+  // paid_pct only when there isn't one. "reason" comes back non-null for
+  // any reason a batch wouldn't accept the order yet, so "ยังค้างชำระ"
+  // (still owing) is the one reason that actually means "not fully paid" —
+  // any other reason (e.g. already claimed in a past batch) still means the
+  // money is in.
+  const [eligibility, setEligibility] = useState<PaymentEligibility[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const res = await fetch(`/api/admin/commission/eligible?from=${scopeFrom}&to=${scopeTo}`);
+      const data = await res.json();
+      if (!cancelled && res.ok) setEligibility(data.orders ?? []);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [scopeFrom, scopeTo]);
+
+  const paidCompleteByLead = useMemo(
+    () => new Map(eligibility.map((o) => [o.leadId, o.reason !== "ยังค้างชำระ"])),
+    [eligibility]
+  );
+
+  // Falls back to the old paid_pct heuristic only before the eligibility
+  // fetch above has resolved for the current range.
+  const isComplete = useCallback(
+    (l: Lead) => paidCompleteByLead.get(l.id) ?? (l.paid_pct ?? 0) >= 100,
+    [paidCompleteByLead]
+  );
+
   // Per-owner leads / closed / close-rate / realized sales / commission for
   // the active date range. Commission follows the same tiered-cumulative
   // math as the existing commission-claim page (/admin/AdminFutai/sales-
@@ -130,7 +165,7 @@ export default function CommissionPage() {
         commission,
       };
     });
-  }, [rangeLeads, leads]);
+  }, [rangeLeads, leads, isComplete]);
 
   const ownerOptions = useMemo(() => [...new Set(rangeLeads.map((l) => l.owner || NO_OWNER))], [rangeLeads]);
 
@@ -169,7 +204,7 @@ export default function CommissionPage() {
         return statusFilter === "complete" ? isComplete(l) : !isComplete(l);
       })
       .sort((a, b) => (a.lead_date < b.lead_date ? 1 : a.lead_date > b.lead_date ? -1 : 0));
-  }, [rangeLeads, ownerFilter, statusFilter]);
+  }, [rangeLeads, ownerFilter, statusFilter, isComplete]);
 
   const totalSales = orderRows.filter(isComplete).reduce((sum, l) => sum + (l.deal_value ?? 0), 0);
 

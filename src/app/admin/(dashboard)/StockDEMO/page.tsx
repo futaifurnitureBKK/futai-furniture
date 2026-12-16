@@ -280,7 +280,7 @@ export default function StockPage() {
   // variant is null for a shared-stock product: the pool is one number
   // across every size, there's no single row to attach it to.
   const [adjustTarget, setAdjustTarget] = useState<{ product: DbProduct; variant: DbVariant | null } | null>(null);
-  const [adjustType, setAdjustType] = useState<"IN" | "RESERVE" | "OUT" | "DEFECT" | "ADJUST">("IN");
+  const [adjustType, setAdjustType] = useState<"IN" | "RESERVE" | "OUT" | "DEFECT" | "ADJUST" | "ADJUST_RESERVED">("IN");
   const [adjustQty, setAdjustQty] = useState("1");
   const [adjustNote, setAdjustNote] = useState("");
   const [adjustError, setAdjustError] = useState("");
@@ -349,7 +349,8 @@ export default function StockPage() {
     setAdjustTarget({ product: p, variant: v });
     setAdjustType(type);
     const currentAvailable = p.shared_stock ? sharedSetsAvailable(p) : v?.available ?? 0;
-    setAdjustQty(type === "ADJUST" ? String(currentAvailable) : "1");
+    const currentReserved = p.shared_stock ? sharedSetsReserved(p) : v?.reserved ?? 0;
+    setAdjustQty(type === "ADJUST" ? String(currentAvailable) : type === "ADJUST_RESERVED" ? String(currentReserved) : "1");
     setAdjustNote("");
     setAdjustError("");
   }
@@ -361,7 +362,8 @@ export default function StockPage() {
     if (adjustTarget) {
       const { product: p, variant: v } = adjustTarget;
       const currentAvailable = p.shared_stock ? sharedSetsAvailable(p) : v?.available ?? 0;
-      setAdjustQty(type === "ADJUST" ? String(currentAvailable) : "1");
+      const currentReserved = p.shared_stock ? sharedSetsReserved(p) : v?.reserved ?? 0;
+      setAdjustQty(type === "ADJUST" ? String(currentAvailable) : type === "ADJUST_RESERVED" ? String(currentReserved) : "1");
     }
     setAdjustError("");
   }
@@ -370,7 +372,7 @@ export default function StockPage() {
     if (!adjustTarget) return;
     const { product: p, variant: v } = adjustTarget;
     const qty = Number(adjustQty);
-    const isAbsolute = adjustType === "ADJUST";
+    const isAbsolute = adjustType === "ADJUST" || adjustType === "ADJUST_RESERVED";
     if (!Number.isFinite(qty) || (isAbsolute ? qty < 0 : qty <= 0)) {
       setAdjustError(t("กรุณาระบุจำนวนให้ถูกต้อง", "Enter a valid quantity", "请输入正确的数量"));
       return;
@@ -385,6 +387,7 @@ export default function StockPage() {
     // shared-adjust endpoint instead of PATCHing one variant directly.
     if (p.shared_stock) {
       const currentAvailable = sharedSetsAvailable(p);
+      const currentReserved = sharedSetsReserved(p);
       const notEnough = t(`พร้อมขายไม่พอ (เหลือ ${currentAvailable})`, `Not enough available (${currentAvailable} left)`, `可售不足（剩余 ${currentAvailable}）`);
       setAdjustSaving(true);
       let ok = true;
@@ -422,6 +425,14 @@ export default function StockPage() {
           return;
         }
         ok = await callSharedAdjust(p, "available", delta, note);
+      } else if (adjustType === "ADJUST_RESERVED") {
+        const delta = qty - currentReserved;
+        if (delta === 0) {
+          setAdjustSaving(false);
+          closeAdjustModal();
+          return;
+        }
+        ok = await callSharedAdjust(p, "reserved", delta, note);
       }
       setAdjustSaving(false);
       if (!ok) return;
@@ -447,6 +458,9 @@ export default function StockPage() {
     } else if (adjustType === "ADJUST") {
       if (qty === v.available) return closeAdjustModal();
       change = { available: qty };
+    } else if (adjustType === "ADJUST_RESERVED") {
+      if (qty === v.reserved) return closeAdjustModal();
+      change = { reserved: qty };
     }
 
     setAdjustSaving(true);
@@ -2101,9 +2115,9 @@ export default function StockPage() {
           ) : reservations.length === 0 ? (
             <p className="text-sm text-[#9CA3AF] py-6 text-center">
               {t(
-                "ยังไม่มีรายการจองที่บันทึกไว้ (อาจเป็นยอดจองเก่าก่อนมีฟีเจอร์นี้ — ใช้ปุ่ม \"ปรับยอดจอง\" แทน)",
-                'No itemized reservations logged yet (may be an older reservation from before this feature — use "Adjust reserved" instead)',
-                '暂无已记录的预订明细（可能是此功能上线前的旧预订 — 请改用"调整已预订"）'
+                "ยังไม่มีรายการจองที่บันทึกไว้ (อาจเป็นยอดจองเก่าก่อนมีฟีเจอร์นี้ — ปิดหน้าต่างนี้แล้วกดปุ่ม \"ปรับยอด / จอง\" ของสินค้านี้แทน แล้วเลือกประเภท \"ปรับยอดจองตรวจนับ\")",
+                'No itemized reservations logged yet (may be an older reservation from before this feature — close this and use this product\'s "Adjust / reserve" button instead, with the "Reserved correction" type)',
+                '暂无已记录的预订明细（可能是此功能上线前的旧预订 — 请关闭此窗口，改用该产品的"调整/预订"按钮，选择"预订量修正"类型）'
               )}
             </p>
           ) : (
@@ -2430,6 +2444,15 @@ export default function StockPage() {
                   >
                     {t("ปรับยอดตรวจนับ (ระบุยอดพร้อมขายใหม่)", "Stocktake correction (set exact available)", "盘点修正（设定可售实际数量）")}
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => switchAdjustType("ADJUST_RESERVED")}
+                    className={`col-span-2 px-3 py-2.5 rounded-xl border text-xs font-medium text-center transition ${
+                      adjustType === "ADJUST_RESERVED" ? "border-amber-600 bg-amber-600 text-white" : "border-[#E8E5E0] text-[#6B6B6B] hover:bg-[#F5F3EF]"
+                    }`}
+                  >
+                    {t("ปรับยอดจองตรวจนับ (ระบุยอดจองใหม่)", "Reserved correction (set exact reserved)", "预订量修正（设定实际预订数）")}
+                  </button>
                 </div>
               </div>
 
@@ -2440,11 +2463,12 @@ export default function StockPage() {
                   {adjustType === "OUT" && t("จำนวนที่ตัดส่งออก (ชิ้น)", "Qty shipped out (pcs)", "出库数量（件）")}
                   {adjustType === "DEFECT" && t("จำนวนที่มีตำหนิ (ชิ้น)", "Qty defective (pcs)", "瑕疵数量（件）")}
                   {adjustType === "ADJUST" && t("ยอดพร้อมขายที่ถูกต้อง (ชิ้น)", "Correct available qty (pcs)", "正确的可售数量（件）")}
+                  {adjustType === "ADJUST_RESERVED" && t("ยอดจองที่ถูกต้อง (ชิ้น)", "Correct reserved qty (pcs)", "正确的预订数量（件）")}
                   {unitHint}
                 </Label>
                 <Input
                   type="number"
-                  min={adjustType === "ADJUST" ? 0 : 1}
+                  min={adjustType === "ADJUST" || adjustType === "ADJUST_RESERVED" ? 0 : 1}
                   value={adjustQty}
                   onChange={(e) => setAdjustQty(e.target.value)}
                   className="font-bold"
@@ -2460,6 +2484,12 @@ export default function StockPage() {
                     )}
                   {adjustType === "DEFECT" && t('ระบบจะย้ายจาก "พร้อมขาย" ไปยัง "ตำหนิ/เคลม"', 'Moves from "available" to "defective"', '从"可售"移至"瑕疵"')}
                   {adjustType === "ADJUST" && t("ระบุจำนวนคงเหลือจริงจากการตรวจนับ (ใส่ 0 ได้)", "Enter the real counted qty (0 is fine)", "输入实际盘点数量（可为0）")}
+                  {adjustType === "ADJUST_RESERVED" &&
+                    t(
+                      'ใช้แก้ยอดจองเก่าที่ไม่มีประวัติละเอียดในปุ่ม "รายการจอง" (ใส่ 0 ได้) — ไม่กระทบ "พร้อมขาย" เลย ถ้าต้องการคืนของเข้าขายด้วย ให้กด "+ รับเข้าสต็อก" เพิ่มแยกต่างหาก',
+                      'For legacy reserved counts with no itemized history under "Reservations" (0 is fine) — never touches "available". If the stock should also go back on sale, add it separately via "+ Receive stock"',
+                      '用于修正"预订明细"中没有记录的旧预订数量（可为0）— 完全不影响"可售"。如需同时将库存放回可售，请另外使用"+入库"'
+                    )}
                 </p>
               </div>
 

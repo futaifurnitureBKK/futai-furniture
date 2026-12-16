@@ -640,17 +640,35 @@ function ImageUploadTile({ image, onChange }: { image: string | null; onChange: 
 // handle (dragListener=false + dragControls) so clicking/typing into the
 // card's own inputs and buttons never accidentally starts a drag.
 function LineItemCard({
-  it, idx, isDeliveryNote, updateItem, removeItem, onPickStock,
+  it, idx, isDeliveryNote, updateItem, removeItem, addLineAfter, onPickStock,
 }: {
   it: LineItem;
   idx: number;
   isDeliveryNote: boolean;
   updateItem: (id: string, patch: Partial<LineItem>) => void;
   removeItem: (id: string) => void;
+  addLineAfter: (id: string) => void;
   onPickStock: (id: string) => void;
 }) {
   const { t } = useLanguage();
   const dragControls = useDragControls();
+
+  // Shift+Enter anywhere in this card's fields adds a new blank line right
+  // after it, instead of only being reachable via the "Add Item" button.
+  const onShiftEnter = (e: React.KeyboardEvent) => {
+    if (e.key === "Enter" && e.shiftKey) {
+      e.preventDefault();
+      addLineAfter(it.id);
+    }
+  };
+
+  // These fields hold one atomic value each (a SKU, a size string, a qty).
+  // Selecting the existing text on focus means a paste replaces it outright
+  // — without this, pasting without first clearing the field (e.g. pressing
+  // Ctrl+V more than once) silently appends onto whatever was already
+  // there, which is how a field ends up with the same value duplicated
+  // two or three times in a row.
+  const selectAllOnFocus = (e: React.FocusEvent<HTMLInputElement>) => e.target.select();
 
   return (
     <Reorder.Item
@@ -706,18 +724,24 @@ function LineItemCard({
           placeholder={t("ชื่อสินค้า", "Item Name", "产品名称")}
           value={it.name}
           onChange={(e) => updateItem(it.id, { name: e.target.value })}
+          onKeyDown={onShiftEnter}
+          onFocus={selectAllOnFocus}
         />
         <Input
           className="h-8 text-xs font-mono"
           placeholder={t("รหัสรุ่น / SKU", "Model / SKU", "型号/SKU")}
           value={it.sku}
           onChange={(e) => updateItem(it.id, { sku: e.target.value, stock_variant_id: null })}
+          onKeyDown={onShiftEnter}
+          onFocus={selectAllOnFocus}
         />
         <Input
           className="h-8 text-xs"
           placeholder={t("ขนาด (mm)", "Size (mm)", "规格 (mm)")}
           value={it.size}
           onChange={(e) => updateItem(it.id, { size: e.target.value, stock_variant_id: null })}
+          onKeyDown={onShiftEnter}
+          onFocus={selectAllOnFocus}
         />
       </div>
 
@@ -728,6 +752,8 @@ function LineItemCard({
           placeholder={t("จำนวน", "Qty", "数量")}
           value={it.qty}
           onChange={(e) => updateItem(it.id, { qty: Number(e.target.value) || 0 })}
+          onKeyDown={onShiftEnter}
+          onFocus={selectAllOnFocus}
         />
         {isDeliveryNote && (
           <Input
@@ -736,6 +762,8 @@ function LineItemCard({
             placeholder={t("หน่วย เช่น ชุด/ตัว", "Unit e.g. set/pc", "单位 如 套/件")}
             value={it.unit}
             onChange={(e) => updateItem(it.id, { unit: e.target.value })}
+            onKeyDown={onShiftEnter}
+            onFocus={selectAllOnFocus}
           />
         )}
         {!isDeliveryNote && (
@@ -770,6 +798,8 @@ function LineItemCard({
                   ...(it.seats === 1 ? { baseUnitPrice: unitPrice } : {}),
                 });
               }}
+              onKeyDown={onShiftEnter}
+              onFocus={selectAllOnFocus}
             />
           </>
         )}
@@ -780,6 +810,8 @@ function LineItemCard({
           placeholder={t("หมายเหตุ", "Remark", "备注")}
           value={it.remark}
           onChange={(e) => updateItem(it.id, { remark: e.target.value })}
+          onKeyDown={onShiftEnter}
+          onFocus={selectAllOnFocus}
         />
         <ImageUploadTile
           image={it.remarkImage}
@@ -1732,6 +1764,20 @@ export function QuoteBuilderInner({ defaultDocType = "quotation" }: { defaultDoc
 
   function removeItem(id: string) {
     setItems((prev) => (prev.length > 1 ? prev.filter((it) => it.id !== id) : prev));
+  }
+
+  // Shift+Enter in any line-item field inserts a fresh blank row right
+  // after that line, instead of appending at the very end of the list —
+  // matches the spreadsheet-style "new row below" muscle memory.
+  function addLineAfter(id: string) {
+    setItems((prev) => {
+      const idx = prev.findIndex((it) => it.id === id);
+      const line = newLine();
+      if (idx === -1) return [...prev, line];
+      const next = [...prev];
+      next.splice(idx + 1, 0, line);
+      return next;
+    });
   }
 
   // Main Stock has no per-product display name (never did — the old price
@@ -2939,6 +2985,7 @@ export function QuoteBuilderInner({ defaultDocType = "quotation" }: { defaultDoc
                   isDeliveryNote={isDeliveryNote}
                   updateItem={updateItem}
                   removeItem={removeItem}
+                  addLineAfter={addLineAfter}
                   onPickStock={(id) => {
                     setStockPickerTarget(id);
                     setStockPickerOpen(true);
@@ -3174,8 +3221,8 @@ export function QuoteBuilderInner({ defaultDocType = "quotation" }: { defaultDoc
                 {items.map((it, idx) => (
                   <tr key={it.id} className="text-center">
                     <td className="border border-[#1A1A1A] p-1">{idx + 1}</td>
-                    <td className="border border-[#1A1A1A] p-1 text-left">{it.name || "-"}</td>
-                    <td className="border border-[#1A1A1A] p-1 font-mono">{it.sku || "-"}</td>
+                    <td className="border border-[#1A1A1A] p-1 text-left break-words">{it.name || "-"}</td>
+                    <td className="border border-[#1A1A1A] p-1 font-mono break-words">{it.sku || "-"}</td>
                     <td className="border border-[#1A1A1A] p-1">
                       {it.image ? (
                         <div className="relative w-full h-16 mx-auto">
@@ -3185,7 +3232,7 @@ export function QuoteBuilderInner({ defaultDocType = "quotation" }: { defaultDoc
                         <span className="text-[#C8C5BE]">-</span>
                       )}
                     </td>
-                    <td className="border border-[#1A1A1A] p-1">{it.size || "-"}</td>
+                    <td className="border border-[#1A1A1A] p-1 break-words">{it.size || "-"}</td>
                     <td className="border border-[#1A1A1A] p-1">{it.qty}</td>
                     {isDeliveryNote && <td className="border border-[#1A1A1A] p-1">{it.unit || "-"}</td>}
                     {!isDeliveryNote && (
@@ -3194,7 +3241,7 @@ export function QuoteBuilderInner({ defaultDocType = "quotation" }: { defaultDoc
                         <td className="border border-[#1A1A1A] p-1 text-right font-medium">{fmtMoney(it.qty * it.unitPrice)}</td>
                       </>
                     )}
-                    <td className="border border-[#1A1A1A] p-1 text-left text-[#C8102E] font-medium">
+                    <td className="border border-[#1A1A1A] p-1 text-left text-[#C8102E] font-medium break-words">
                       {it.remark}
                       {it.remarkImage && (
                         <div className="relative w-full h-16 mt-1">

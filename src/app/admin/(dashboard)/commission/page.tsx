@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Wallet, Loader2 } from "lucide-react";
+import { Wallet, Loader2, Users, Target, Percent, TrendingUp } from "lucide-react";
 import {
   Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
@@ -11,6 +11,8 @@ import {
 import { useLanguage } from "@/store/language";
 import { SALESPEOPLE } from "@/lib/saved-quote-options";
 import { DateRangePicker } from "@/components/admin/date-range-picker";
+import { CHANNELS } from "@/lib/lead-options";
+import { rateOf, DEFAULT_TIERS } from "@/lib/commission";
 import type { Lead } from "@/types";
 
 const NO_OWNER = "__none";
@@ -24,6 +26,14 @@ function daysAgoStr(n: number) {
   d.setDate(d.getDate() - n);
   return d.toISOString().slice(0, 10);
 }
+// "Complete" = converted lead whose payment is fully in — the only
+// payment-completion field a lead carries is paid_pct, so that's what the
+// ชำระครบแล้ว/未完成 split reads off. A converted-but-unpaid order still
+// shows up in the list (it's a real closed deal) but is left out of every
+// ฿ total below, since that money hasn't actually landed yet.
+function isComplete(l: Lead) {
+  return (l.paid_pct ?? 0) >= 100;
+}
 
 type RangeKey = "1D" | "5D" | "1M" | "5M" | "ALL";
 const RANGES: { key: RangeKey; days: number | null }[] = [
@@ -34,6 +44,22 @@ const RANGES: { key: RangeKey; days: number | null }[] = [
   { key: "ALL", days: null },
 ];
 
+function StatTile({
+  icon: Icon, label, value,
+}: { icon: React.ComponentType<{ size?: number; className?: string }>; label: string; value: string }) {
+  return (
+    <div className="bg-white rounded-xl shadow-sm p-4 flex items-center gap-3">
+      <div className="w-9 h-9 rounded-lg bg-[#FAF7F2] text-[#C8102E] flex items-center justify-center shrink-0">
+        <Icon size={16} />
+      </div>
+      <div className="min-w-0">
+        <p className="text-xs text-[#9CA3AF] truncate">{label}</p>
+        <p className="text-lg font-bold text-[#1A1A1A] truncate">{value}</p>
+      </div>
+    </div>
+  );
+}
+
 export default function CommissionPage() {
   const { t } = useLanguage();
   const [leads, setLeads] = useState<Lead[]>([]);
@@ -42,7 +68,7 @@ export default function CommissionPage() {
   const [customFrom, setCustomFrom] = useState<string | null>(null);
   const [customTo, setCustomTo] = useState<string | null>(null);
   const [ownerFilter, setOwnerFilter] = useState<string>(ALL);
-  const [statusFilter, setStatusFilter] = useState<"all" | "paid" | "unpaid">(ALL);
+  const [statusFilter, setStatusFilter] = useState<"all" | "complete" | "incomplete">(ALL);
 
   useEffect(() => {
     let cancelled = false;
@@ -79,41 +105,65 @@ export default function CommissionPage() {
     [leads, scopeFrom, scopeTo]
   );
 
-  // Per-owner leads / closed / close-rate for the active date range — the
-  // same figure repeats on every order row for that owner (flat table, no
-  // merged cells), so it's always visible next to whichever orders you're
-  // scrolled to instead of living in a separate summary block.
+  // Per-owner leads / closed / close-rate / realized sales / commission for
+  // the active date range. Commission follows the same tiered-cumulative
+  // math as the existing commission-claim page (/admin/AdminFutai/sales-
+  // detail/commission, src/lib/commission.ts DEFAULT_TIERS): each owner's
+  // own completed-sales total picks their rate, applied to that total.
   const ownerSummary = useMemo(() => {
     const legacy = [...new Set(leads.map((l) => l.owner).filter((o): o is string => !!o && !SALESPEOPLE.includes(o)))];
     const names = [...SALESPEOPLE, ...legacy, NO_OWNER];
-    const map = new Map<string, { count: number; converted: number; rate: number }>();
-    for (const name of names) {
+    return names.map((name) => {
       const rows = rangeLeads.filter((l) => (name === NO_OWNER ? !l.owner : l.owner === name));
-      const converted = rows.filter((l) => l.status === "converted").length;
-      map.set(name, { count: rows.length, converted, rate: rows.length ? (converted / rows.length) * 100 : 0 });
-    }
-    return map;
+      const closed = rows.filter((l) => l.status === "converted");
+      const completed = closed.filter(isComplete);
+      const sales = completed.reduce((sum, l) => sum + (l.deal_value ?? 0), 0);
+      const rate = rateOf(sales, DEFAULT_TIERS);
+      const commission = Math.round(sales * rate * 100) / 100;
+      return {
+        name,
+        leads: rows.length,
+        closed: closed.length,
+        closeRate: rows.length ? (closed.length / rows.length) * 100 : 0,
+        sales,
+        rate,
+        commission,
+      };
+    });
   }, [rangeLeads, leads]);
 
   const ownerOptions = useMemo(() => [...new Set(rangeLeads.map((l) => l.owner || NO_OWNER))], [rangeLeads]);
 
-  // Every row here is an actual order (a converted lead has a deal, a
-  // customer, a date) — "ยังไม่ได้ชำระครบ/ชำระครบแล้ว" is read off paid_pct
-  // since that's the only payment-completion field a lead carries; if this
-  // should instead track quote/shipping status say so and it's a quick swap.
+  const grandTotal = useMemo(
+    () =>
+      ownerSummary.reduce(
+        (acc, o) => ({
+          leads: acc.leads + o.leads,
+          closed: acc.closed + o.closed,
+          sales: acc.sales + o.sales,
+          commission: acc.commission + o.commission,
+        }),
+        { leads: 0, closed: 0, sales: 0, commission: 0 }
+      ),
+    [ownerSummary]
+  );
+  const grandCloseRate = grandTotal.leads ? (grandTotal.closed / grandTotal.leads) * 100 : 0;
+
+  // Every row here is a closed deal — complete or not, it shows up here so
+  // nothing silently disappears; only the ฿ totals above and the footer
+  // below restrict themselves to isComplete() rows.
   const orderRows = useMemo(() => {
     return rangeLeads
       .filter((l) => l.status === "converted")
       .filter((l) => ownerFilter === ALL || (l.owner || NO_OWNER) === ownerFilter)
       .filter((l) => {
         if (statusFilter === ALL) return true;
-        const paid = (l.paid_pct ?? 0) >= 100;
-        return statusFilter === "paid" ? paid : !paid;
+        return statusFilter === "complete" ? isComplete(l) : !isComplete(l);
       })
       .sort((a, b) => (a.lead_date < b.lead_date ? 1 : a.lead_date > b.lead_date ? -1 : 0));
   }, [rangeLeads, ownerFilter, statusFilter]);
 
-  const totalSales = orderRows.reduce((sum, l) => sum + (l.deal_value ?? 0), 0);
+  const totalSales = orderRows.filter(isComplete).reduce((sum, l) => sum + (l.deal_value ?? 0), 0);
 
   return (
     <div className="space-y-4">
@@ -126,9 +176,9 @@ export default function CommissionPage() {
             <h1 className="text-2xl font-bold text-[#1A1A1A]">{t("คอมมิชชั่น", "Commission", "提成")}</h1>
             <p className="text-sm text-[#6B6B6B] mt-0.5">
               {t(
-                "รายการคำสั่งซื้อที่ปิดแล้ว พร้อมยอดลีด/ปิด/อัตราของผู้ดูแลแต่ละคน",
-                "Closed orders, alongside each owner's leads / closed / close rate",
-                "已成交订单，附各负责人的线索/成交/成交率"
+                "ยอดขายและคอมมิชชั่นตามผู้ดูแล พร้อมรายการคำสั่งซื้อที่ปิดแล้ว",
+                "Sales and commission by owner, with every closed order",
+                "各负责人销售额与提成，附已成交订单明细"
               )}
             </p>
           </div>
@@ -165,6 +215,65 @@ export default function CommissionPage() {
         </div>
       </div>
 
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+        <StatTile icon={TrendingUp} label={t("ยอดขายรวม ฿", "Total sales ฿", "累计销售额")} value={`฿${grandTotal.sales.toLocaleString("th-TH")}`} />
+        <StatTile icon={Wallet} label={t("คอมมิชชั่นรวม ฿", "Total commission ฿", "累计提成")} value={`฿${grandTotal.commission.toLocaleString("th-TH")}`} />
+        <StatTile icon={Users} label={t("ลีดรวม", "Total leads", "线索总数")} value={grandTotal.leads.toLocaleString("th-TH")} />
+        <StatTile icon={Target} label={t("ปิดรวม", "Total closed", "成交总数")} value={grandTotal.closed.toLocaleString("th-TH")} />
+        <StatTile icon={Percent} label={t("อัตราปิดรวม", "Close rate", "成交率")} value={`${grandCloseRate.toFixed(0)}%`} />
+      </div>
+
+      <div className="bg-white rounded-xl shadow-sm overflow-hidden">
+        <div className="px-5 py-3 border-b border-[#E8E5E0]">
+          <p className="text-sm font-semibold text-[#1A1A1A]">{t("สรุปตามผู้ดูแล", "Summary by owner", "按负责人汇总")}</p>
+        </div>
+        <Table>
+          <TableHeader>
+            <TableRow className="bg-[#FAF7F2]">
+              <TableHead className="text-xs">{t("ผู้ดูแล", "Owner", "负责人")}</TableHead>
+              <TableHead className="text-xs text-right">{t("ลีด", "Leads", "线索")}</TableHead>
+              <TableHead className="text-xs text-right">{t("ปิด", "Closed", "成交")}</TableHead>
+              <TableHead className="text-xs text-right">{t("อัตรา", "Rate", "成交率")}</TableHead>
+              <TableHead className="text-xs text-right">{t("ยอดขาย ฿", "Sales ฿", "销售额")}</TableHead>
+              <TableHead className="text-xs text-right">{t("อัตราคอมมิชชั่น", "Comm. rate", "提成比例")}</TableHead>
+              <TableHead className="text-xs text-right">{t("คอมมิชชั่น ฿", "Commission ฿", "提成")}</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {ownerSummary.map((o) => (
+              <TableRow key={o.name} className="hover:bg-[#FAF7F2]/50">
+                <TableCell className="text-sm">{o.name === NO_OWNER ? t("ยังไม่ระบุ", "Not set", "未设置") : o.name}</TableCell>
+                <TableCell className="text-sm text-right">{o.leads}</TableCell>
+                <TableCell className="text-sm text-right">{o.closed}</TableCell>
+                <TableCell className="text-sm text-right">{o.leads ? `${o.closeRate.toFixed(0)}%` : "-"}</TableCell>
+                <TableCell className="text-sm text-right">
+                  {o.sales ? (
+                    <Link
+                      href={`/admin/AdminFutai/sales-detail?${new URLSearchParams({ owner: o.name, from: scopeFrom, to: scopeTo }).toString()}`}
+                      target="_blank"
+                      className="underline decoration-dotted underline-offset-2 hover:text-[#C8102E]"
+                    >
+                      ฿{o.sales.toLocaleString("th-TH")}
+                    </Link>
+                  ) : (
+                    "-"
+                  )}
+                </TableCell>
+                <TableCell className="text-sm text-right">{o.sales ? `${(o.rate * 100).toFixed(1)}%` : "-"}</TableCell>
+                <TableCell className="text-sm text-right font-medium">{o.commission ? `฿${o.commission.toLocaleString("th-TH")}` : "-"}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+        <p className="text-[10px] text-[#9CA3AF] px-5 py-2">
+          {t(
+            `ช่วง: ${scopeLabel} — นับเฉพาะคำสั่งซื้อที่ชำระครบแล้วเข้ายอดขาย/คอมมิชชั่น`,
+            `Range: ${scopeLabel} — only fully-paid orders count toward sales/commission`,
+            `范围: ${scopeLabel} — 仅已完成付款的订单计入销售额/提成`
+          )}
+        </p>
+      </div>
+
       <div className="bg-white rounded-xl shadow-sm overflow-hidden">
         <div className="px-5 py-3 border-b border-[#E8E5E0] flex items-center gap-2 flex-wrap">
           <Select value={ownerFilter} onValueChange={(v) => setOwnerFilter(v ?? ALL)}>
@@ -186,11 +295,10 @@ export default function CommissionPage() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value={ALL}>{t("สถานะทั้งหมด", "All statuses", "全部状态")}</SelectItem>
-              <SelectItem value="paid">{t("ชำระครบแล้ว", "Complete", "已完成")}</SelectItem>
-              <SelectItem value="unpaid">{t("ยังไม่ครบ", "Incomplete", "未完成")}</SelectItem>
+              <SelectItem value="complete">{t("ชำระครบแล้ว", "Complete", "已完成")}</SelectItem>
+              <SelectItem value="incomplete">{t("ยังไม่ครบ", "Incomplete", "未完成")}</SelectItem>
             </SelectContent>
           </Select>
-          <p className="text-[11px] text-[#9CA3AF] ml-auto">{t(`ช่วง: ${scopeLabel}`, `Range: ${scopeLabel}`, `范围: ${scopeLabel}`)}</p>
         </div>
 
         {leadsLoading ? (
@@ -199,76 +307,69 @@ export default function CommissionPage() {
             {t("กำลังโหลด...", "Loading...", "加载中...")}
           </div>
         ) : (
-          <>
-            <Table>
-              <TableHeader>
-                <TableRow className="bg-[#FAF7F2]">
-                  <TableHead className="text-xs">#</TableHead>
-                  <TableHead className="text-xs">{t("ผู้ดูแล", "Owner", "负责人")}</TableHead>
-                  <TableHead className="text-xs text-right">{t("ลีด", "Leads", "线索")}</TableHead>
-                  <TableHead className="text-xs text-right">{t("ปิด", "Closed", "成交")}</TableHead>
-                  <TableHead className="text-xs text-right">{t("อัตรา", "Rate", "成交率")}</TableHead>
-                  <TableHead className="text-xs">{t("วันที่สั่งซื้อ", "Order date", "下单日期")}</TableHead>
-                  <TableHead className="text-xs">{t("ชื่อลูกค้า", "Customer", "客户名称")}</TableHead>
-                  <TableHead className="text-xs text-right">{t("ยอดขาย ฿", "Sales ฿", "销售额")}</TableHead>
-                  <TableHead className="text-xs">{t("สถานะคำสั่งซื้อ", "Order status", "订单状态")}</TableHead>
+          <Table>
+            <TableHeader>
+              <TableRow className="bg-[#FAF7F2]">
+                <TableHead className="text-xs">#</TableHead>
+                <TableHead className="text-xs">{t("ผู้ดูแล", "Owner", "负责人")}</TableHead>
+                <TableHead className="text-xs">{t("ช่องทาง", "Channel", "渠道")}</TableHead>
+                <TableHead className="text-xs">{t("วันที่ปิด", "Closed date", "成交日期")}</TableHead>
+                <TableHead className="text-xs">{t("ลูกค้า", "Customer", "客户")}</TableHead>
+                <TableHead className="text-xs text-right">{t("ยอดขาย ฿", "Sales ฿", "销售额")}</TableHead>
+                <TableHead className="text-xs">{t("สถานะคำสั่งซื้อ", "Order status", "订单状态")}</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {orderRows.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={7} className="text-center py-10 text-sm text-[#9CA3AF]">
+                    {t("ไม่พบคำสั่งซื้อที่ตรงกับตัวกรอง", "No orders match the filter", "没有符合筛选条件的订单")}
+                  </TableCell>
                 </TableRow>
-              </TableHeader>
-              <TableBody>
-                {orderRows.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={9} className="text-center py-10 text-sm text-[#9CA3AF]">
-                      {t("ไม่พบคำสั่งซื้อที่ตรงกับตัวกรอง", "No orders match the filter", "没有符合筛选条件的订单")}
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  orderRows.map((l, i) => {
-                    const ownerKey = l.owner || NO_OWNER;
-                    const summary = ownerSummary.get(ownerKey);
-                    const paid = (l.paid_pct ?? 0) >= 100;
-                    return (
-                      <TableRow key={l.id} className="hover:bg-[#FAF7F2]/50">
-                        <TableCell className="text-xs text-[#9CA3AF]">{i + 1}</TableCell>
-                        <TableCell className="text-sm">{ownerKey === NO_OWNER ? t("ยังไม่ระบุ", "Not set", "未设置") : ownerKey}</TableCell>
-                        <TableCell className="text-sm text-right">{summary?.count ?? 0}</TableCell>
-                        <TableCell className="text-sm text-right">{summary?.converted ?? 0}</TableCell>
-                        <TableCell className="text-sm text-right">{summary ? `${summary.rate.toFixed(0)}%` : "-"}</TableCell>
-                        <TableCell className="text-sm">{l.lead_date}</TableCell>
-                        <TableCell className="text-sm">{l.customer_name}</TableCell>
-                        <TableCell className="text-sm text-right">
-                          <Link
-                            href={`/admin/AdminFutai/sales-detail?${new URLSearchParams({ owner: ownerKey === NO_OWNER ? "all" : ownerKey, from: scopeFrom, to: scopeTo }).toString()}`}
-                            target="_blank"
-                            className="underline decoration-dotted underline-offset-2 hover:text-[#C8102E]"
-                          >
-                            ฿{(l.deal_value ?? 0).toLocaleString("th-TH")}
-                          </Link>
-                        </TableCell>
-                        <TableCell>
-                          <span
-                            className={`text-xs font-medium px-2 py-0.5 rounded ${
-                              paid ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"
-                            }`}
-                          >
-                            {paid ? t("ชำระครบแล้ว", "Complete", "已完成") : t("ยังไม่ครบ", "Incomplete", "未完成")}
-                          </span>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })
-                )}
-              </TableBody>
-              {orderRows.length > 0 && (
-                <TableFooter>
-                  <TableRow className="bg-[#FAF7F2] font-semibold">
-                    <TableCell colSpan={7} className="text-sm text-right">{t("รวม", "Total", "合计")}</TableCell>
-                    <TableCell className="text-sm text-right">฿{totalSales.toLocaleString("th-TH")}</TableCell>
-                    <TableCell />
-                  </TableRow>
-                </TableFooter>
+              ) : (
+                orderRows.map((l, i) => {
+                  const ownerKey = l.owner || NO_OWNER;
+                  const channelMeta = CHANNELS.find((c) => c.value === l.channel);
+                  const complete = isComplete(l);
+                  return (
+                    <TableRow key={l.id} className="hover:bg-[#FAF7F2]/50">
+                      <TableCell className="text-xs text-[#9CA3AF]">{i + 1}</TableCell>
+                      <TableCell className="text-sm">{ownerKey === NO_OWNER ? t("ยังไม่ระบุ", "Not set", "未设置") : ownerKey}</TableCell>
+                      <TableCell className="text-sm">
+                        <span className="inline-flex items-center gap-1.5">
+                          <span className="w-2 h-2 rounded-full shrink-0" style={{ background: channelMeta?.color || "#9CA3AF" }} />
+                          {channelMeta ? t(channelMeta.th, channelMeta.en, channelMeta.zh) : l.channel}
+                        </span>
+                      </TableCell>
+                      <TableCell className="text-sm">{l.lead_date}</TableCell>
+                      <TableCell className="text-sm">{l.customer_name}</TableCell>
+                      <TableCell className="text-sm text-right">฿{(l.deal_value ?? 0).toLocaleString("th-TH")}</TableCell>
+                      <TableCell>
+                        <span
+                          className={`text-xs font-medium px-2 py-0.5 rounded ${
+                            complete ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"
+                          }`}
+                        >
+                          {complete ? t("ชำระครบแล้ว", "Complete", "已完成") : t("ยังไม่ครบ", "Incomplete", "未完成")}
+                        </span>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })
               )}
-            </Table>
-          </>
+            </TableBody>
+            {orderRows.length > 0 && (
+              <TableFooter>
+                <TableRow className="bg-[#FAF7F2] font-semibold">
+                  <TableCell colSpan={5} className="text-sm text-right">
+                    {t("รวม (เฉพาะชำระครบแล้ว)", "Total (complete only)", "合计（仅已完成）")}
+                  </TableCell>
+                  <TableCell className="text-sm text-right">฿{totalSales.toLocaleString("th-TH")}</TableCell>
+                  <TableCell />
+                </TableRow>
+              </TableFooter>
+            )}
+          </Table>
         )}
       </div>
     </div>

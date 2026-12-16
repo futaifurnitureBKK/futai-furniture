@@ -31,6 +31,7 @@ export default function CheckoutPage() {
   const { t } = useLanguage();
   const [submitted, setSubmitted] = useState(false);
   const [orderNumber, setOrderNumber] = useState("");
+  const [wasQuoteRequest, setWasQuoteRequest] = useState(false);
   const [submitError, setSubmitError] = useState("");
 
   const { register, handleSubmit, watch, formState: { errors, isSubmitting } } = useForm<FormValues>({
@@ -61,6 +62,7 @@ export default function CheckoutPage() {
 
     const { order } = await res.json();
     setOrderNumber(order.order_number);
+    setWasQuoteRequest(hasUnpricedItems());
     clearCart();
     setSubmitted(true);
   };
@@ -71,10 +73,14 @@ export default function CheckoutPage() {
         <div className="bg-white rounded-2xl p-10 max-w-md w-full shadow-sm">
           <CheckCircle2 size={56} className="text-green-500 mx-auto mb-4" />
           <h1 className="text-2xl font-bold text-[#1A1A1A] mb-2">
-            {t("ส่งคำสั่งซื้อเรียบร้อย!", "Order Submitted!", "订单已提交！")}
+            {wasQuoteRequest
+              ? t("ส่งคำขอใบเสนอราคาเรียบร้อย!", "Quote Request Sent!", "报价申请已提交！")
+              : t("ส่งคำสั่งซื้อเรียบร้อย!", "Order Submitted!", "订单已提交！")}
           </h1>
           <p className="text-[#6B6B6B] text-sm mb-1">
-            {t("หมายเลขคำสั่งซื้อ", "Order Number", "订单编号")}
+            {wasQuoteRequest
+              ? t("เลขที่คำขอ", "Request Number", "申请编号")
+              : t("หมายเลขคำสั่งซื้อ", "Order Number", "订单编号")}
           </p>
           <p className="text-2xl font-mono font-bold text-[#C8102E] mb-6">
             {orderNumber}

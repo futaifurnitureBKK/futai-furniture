@@ -106,8 +106,9 @@ export async function POST(req: NextRequest) {
   }
 
   const itemLines = items.map((i) => `• ${i.name_snapshot} x${i.quantity}`).join("\n");
+  const header = hasUnpriced ? `📩 มีคำขอใบเสนอราคาใหม่! #${order_number}` : `🛒 มีออเดอร์ใหม่! #${order_number}`;
   await notifyAdminLine(
-    `🛒 มีออเดอร์ใหม่! #${order_number}\nลูกค้า: ${name}\nโทร: ${phone}\n${itemLines}${
+    `${header}\nลูกค้า: ${name}\nโทร: ${phone}\n${itemLines}${
       total != null ? `\nยอดรวม: ${total.toLocaleString()} บาท` : ""
     }`
   );

@@ -134,9 +134,17 @@ export default function CommissionPage() {
 
   const ownerOptions = useMemo(() => [...new Set(rangeLeads.map((l) => l.owner || NO_OWNER))], [rangeLeads]);
 
+  // The owner filter (header controls) scopes the whole page — summary
+  // table and stat tiles here, plus the order list below — not just the
+  // detail table, so picking one salesperson shows only their numbers.
+  const filteredOwnerSummary = useMemo(
+    () => (ownerFilter === ALL ? ownerSummary : ownerSummary.filter((o) => o.name === ownerFilter)),
+    [ownerSummary, ownerFilter]
+  );
+
   const grandTotal = useMemo(
     () =>
-      ownerSummary.reduce(
+      filteredOwnerSummary.reduce(
         (acc, o) => ({
           leads: acc.leads + o.leads,
           closed: acc.closed + o.closed,
@@ -145,7 +153,7 @@ export default function CommissionPage() {
         }),
         { leads: 0, closed: 0, sales: 0, commission: 0 }
       ),
-    [ownerSummary]
+    [filteredOwnerSummary]
   );
   const grandCloseRate = grandTotal.leads ? (grandTotal.closed / grandTotal.leads) * 100 : 0;
 
@@ -212,6 +220,19 @@ export default function CommissionPage() {
               setCustomTo(null);
             }}
           />
+          <Select value={ownerFilter} onValueChange={(v) => setOwnerFilter(v ?? ALL)}>
+            <SelectTrigger className="w-40 h-8 text-xs">
+              <SelectValue placeholder={t("พนักงานขายทั้งหมด", "All sales staff", "全部销售员")} />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL}>{t("พนักงานขายทั้งหมด", "All sales staff", "全部销售员")}</SelectItem>
+              {ownerOptions.map((o) => (
+                <SelectItem key={o} value={o}>
+                  {o === NO_OWNER ? t("ยังไม่ระบุ", "Not set", "未设置") : o}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
       </div>
 
@@ -225,7 +246,14 @@ export default function CommissionPage() {
 
       <div className="bg-white rounded-xl shadow-sm overflow-hidden">
         <div className="px-5 py-3 border-b border-[#E8E5E0]">
-          <p className="text-sm font-semibold text-[#1A1A1A]">{t("สรุปตามผู้ดูแล", "Summary by owner", "按负责人汇总")}</p>
+          <p className="text-sm font-semibold text-[#1A1A1A]">
+            {t("สรุปตามผู้ดูแล", "Summary by owner", "按负责人汇总")}
+            {ownerFilter !== ALL && (
+              <span className="ml-1 font-normal text-[#9CA3AF]">
+                — {ownerFilter === NO_OWNER ? t("ยังไม่ระบุ", "Not set", "未设置") : ownerFilter}
+              </span>
+            )}
+          </p>
         </div>
         <Table>
           <TableHeader>
@@ -240,7 +268,7 @@ export default function CommissionPage() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {ownerSummary.map((o) => (
+            {filteredOwnerSummary.map((o) => (
               <TableRow key={o.name} className="hover:bg-[#FAF7F2]/50">
                 <TableCell className="text-sm">{o.name === NO_OWNER ? t("ยังไม่ระบุ", "Not set", "未设置") : o.name}</TableCell>
                 <TableCell className="text-sm text-right">{o.leads}</TableCell>
@@ -276,19 +304,6 @@ export default function CommissionPage() {
 
       <div className="bg-white rounded-xl shadow-sm overflow-hidden">
         <div className="px-5 py-3 border-b border-[#E8E5E0] flex items-center gap-2 flex-wrap">
-          <Select value={ownerFilter} onValueChange={(v) => setOwnerFilter(v ?? ALL)}>
-            <SelectTrigger className="w-40 h-8 text-xs">
-              <SelectValue placeholder={t("ผู้ดูแลทั้งหมด", "All owners", "全部负责人")} />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ALL}>{t("ผู้ดูแลทั้งหมด", "All owners", "全部负责人")}</SelectItem>
-              {ownerOptions.map((o) => (
-                <SelectItem key={o} value={o}>
-                  {o === NO_OWNER ? t("ยังไม่ระบุ", "Not set", "未设置") : o}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
           <Select value={statusFilter} onValueChange={(v) => setStatusFilter((v ?? ALL) as typeof statusFilter)}>
             <SelectTrigger className="w-44 h-8 text-xs">
               <SelectValue />

@@ -115,18 +115,26 @@ export default function CommissionPage() {
   // (still owing) is the one reason that actually means "not fully paid" —
   // any other reason (e.g. already claimed in a past batch) still means the
   // money is in.
+  //
+  // Fetched once for every converted lead ever (no from/to — the route
+  // skips date filtering when both are blank), same as the /api/admin/leads
+  // call above, rather than re-fetched per date range: whether a given lead
+  // is fully paid doesn't depend on which range you're viewing, so re-
+  // fetching on every range click would just add network latency and a
+  // chance of a brief flicker to the paid_pct fallback for leads the
+  // previous range's response hadn't included yet.
   const [eligibility, setEligibility] = useState<PaymentEligibility[]>([]);
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const res = await fetch(`/api/admin/commission/eligible?from=${scopeFrom}&to=${scopeTo}`);
+      const res = await fetch("/api/admin/commission/eligible");
       const data = await res.json();
       if (!cancelled && res.ok) setEligibility(data.orders ?? []);
     })();
     return () => {
       cancelled = true;
     };
-  }, [scopeFrom, scopeTo]);
+  }, []);
 
   const paidCompleteByLead = useMemo(
     () => new Map(eligibility.map((o) => [o.leadId, o.reason !== "ยังค้างชำระ"])),

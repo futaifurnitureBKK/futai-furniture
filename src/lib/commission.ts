@@ -8,11 +8,12 @@ export interface CommissionTier {
   rate: number;
 }
 
-// Default rate table. ">= 300,000" first so the lookup below (first tier
+// Default rate table — highest min first so the lookup below (first tier
 // whose min the amount clears) finds the highest-matching tier.
 export const DEFAULT_TIERS: CommissionTier[] = [
-  { min: 300_000, rate: 0.01 },
-  { min: 100_000, rate: 0.008 },
+  { min: 1_000_000, rate: 0.015 },
+  { min: 500_000, rate: 0.01 },
+  { min: 250_000, rate: 0.008 },
   { min: 0, rate: 0.005 },
 ];
 

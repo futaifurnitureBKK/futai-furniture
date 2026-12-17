@@ -301,13 +301,11 @@ export default function CommissionPage() {
         <Table>
           <TableHeader>
             <TableRow className="bg-[#FAF7F2]">
-              <TableHead className="text-xs">{t("ผู้ดูแล", "Owner", "负责人")}</TableHead>
-              <TableHead className="text-xs text-right">{t("ลีด", "Leads", "线索")}</TableHead>
-              <TableHead className="text-xs text-right">{t("ปิด", "Closed", "成交")}</TableHead>
-              <TableHead className="text-xs text-right">{t("อัตรา", "Rate", "成交率")}</TableHead>
-              <TableHead className="text-xs text-right">{t("ยอดขาย ฿", "Sales ฿", "销售额")}</TableHead>
-              <TableHead className="text-xs text-right">{t("อัตราคอมมิชชั่น", "Comm. rate", "提成比例")}</TableHead>
-              <TableHead className="text-xs text-right">{t("คอมมิชชั่น ฿", "Commission ฿", "提成")}</TableHead>
+              <TableHead className="text-xs text-center">{t("ผู้ดูแล", "Owner", "负责人")}</TableHead>
+              <TableHead className="text-xs text-center">{t("ลีด", "Leads", "线索")}</TableHead>
+              <TableHead className="text-xs text-center">{t("ปิด", "Closed", "成交")}</TableHead>
+              <TableHead className="text-xs text-center">{t("อัตรา", "Rate", "成交率")}</TableHead>
+              <TableHead className="text-xs text-center">{t("ยอดขาย ฿", "Sales ฿", "销售额")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -330,8 +328,6 @@ export default function CommissionPage() {
                     "-"
                   )}
                 </TableCell>
-                <TableCell className="text-sm text-right">{o.sales ? `${(o.rate * 100).toFixed(1)}%` : "-"}</TableCell>
-                <TableCell className="text-sm text-right font-medium">{o.commission ? `฿${o.commission.toLocaleString("th-TH")}` : "-"}</TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -368,13 +364,13 @@ export default function CommissionPage() {
           <Table>
             <TableHeader>
               <TableRow className="bg-[#FAF7F2]">
-                <TableHead className="text-xs">#</TableHead>
-                <TableHead className="text-xs">{t("ผู้ดูแล", "Owner", "负责人")}</TableHead>
-                <TableHead className="text-xs">{t("ช่องทาง", "Channel", "渠道")}</TableHead>
-                <TableHead className="text-xs">{t("วันที่ปิด", "Closed date", "成交日期")}</TableHead>
-                <TableHead className="text-xs">{t("ลูกค้า", "Customer", "客户")}</TableHead>
-                <TableHead className="text-xs text-right">{t("ยอดขาย ฿", "Sales ฿", "销售额")}</TableHead>
-                <TableHead className="text-xs">{t("สถานะคำสั่งซื้อ", "Order status", "订单状态")}</TableHead>
+                <TableHead className="text-xs text-center">#</TableHead>
+                <TableHead className="text-xs text-center">{t("ผู้ดูแล", "Owner", "负责人")}</TableHead>
+                <TableHead className="text-xs text-center">{t("ช่องทาง", "Channel", "渠道")}</TableHead>
+                <TableHead className="text-xs text-center">{t("วันที่ปิด", "Closed date", "成交日期")}</TableHead>
+                <TableHead className="text-xs text-center">{t("ลูกค้า", "Customer", "客户")}</TableHead>
+                <TableHead className="text-xs text-center">{t("ยอดขาย ฿", "Sales ฿", "销售额")}</TableHead>
+                <TableHead className="text-xs text-center">{t("สถานะคำสั่งซื้อ", "Order status", "订单状态")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>

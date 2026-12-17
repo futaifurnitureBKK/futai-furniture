@@ -266,11 +266,11 @@ export default function CommissionPage() {
           <TableBody>
             {filteredOwnerSummary.map((o) => (
               <TableRow key={o.name} className="hover:bg-[#FAF7F2]/50">
-                <TableCell className="text-sm">{o.name === NO_OWNER ? t("ยังไม่ระบุ", "Not set", "未设置") : o.name}</TableCell>
-                <TableCell className="text-sm text-right">{o.leads}</TableCell>
-                <TableCell className="text-sm text-right">{o.closed}</TableCell>
-                <TableCell className="text-sm text-right">{o.leads ? `${o.closeRate.toFixed(0)}%` : "-"}</TableCell>
-                <TableCell className="text-sm text-right">
+                <TableCell className="text-sm text-center">{o.name === NO_OWNER ? t("ยังไม่ระบุ", "Not set", "未设置") : o.name}</TableCell>
+                <TableCell className="text-sm text-center">{o.leads}</TableCell>
+                <TableCell className="text-sm text-center">{o.closed}</TableCell>
+                <TableCell className="text-sm text-center">{o.leads ? `${o.closeRate.toFixed(0)}%` : "-"}</TableCell>
+                <TableCell className="text-sm text-center">
                   {o.sales ? (
                     <Link
                       href={`/admin/AdminFutai/sales-detail?${new URLSearchParams({ owner: o.name, from: scopeFrom, to: scopeTo }).toString()}`}
@@ -383,18 +383,18 @@ export default function CommissionPage() {
                   const complete = isComplete(l);
                   return (
                     <TableRow key={l.id} className="hover:bg-[#FAF7F2]/50">
-                      <TableCell className="text-xs text-[#9CA3AF]">{i + 1}</TableCell>
-                      <TableCell className="text-sm">{ownerKey === NO_OWNER ? t("ยังไม่ระบุ", "Not set", "未设置") : ownerKey}</TableCell>
-                      <TableCell className="text-sm">
+                      <TableCell className="text-xs text-[#9CA3AF] text-center">{i + 1}</TableCell>
+                      <TableCell className="text-sm text-center">{ownerKey === NO_OWNER ? t("ยังไม่ระบุ", "Not set", "未设置") : ownerKey}</TableCell>
+                      <TableCell className="text-sm text-center">
                         <span className="inline-flex items-center gap-1.5">
                           <span className="w-2 h-2 rounded-full shrink-0" style={{ background: channelMeta?.color || "#9CA3AF" }} />
                           {channelMeta ? t(channelMeta.th, channelMeta.en, channelMeta.zh) : l.channel}
                         </span>
                       </TableCell>
-                      <TableCell className="text-sm">{l.lead_date}</TableCell>
-                      <TableCell className="text-sm">{l.customer_name}</TableCell>
-                      <TableCell className="text-sm text-right">฿{(l.deal_value ?? 0).toLocaleString("th-TH")}</TableCell>
-                      <TableCell>
+                      <TableCell className="text-sm text-center">{l.lead_date}</TableCell>
+                      <TableCell className="text-sm text-center">{l.customer_name}</TableCell>
+                      <TableCell className="text-sm text-center">฿{(l.deal_value ?? 0).toLocaleString("th-TH")}</TableCell>
+                      <TableCell className="text-center">
                         <span
                           className={`text-xs font-medium px-2 py-0.5 rounded ${
                             complete ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"
@@ -411,10 +411,10 @@ export default function CommissionPage() {
             {orderRows.length > 0 && (
               <TableFooter>
                 <TableRow className="bg-[#FAF7F2] font-semibold">
-                  <TableCell colSpan={5} className="text-sm text-right">
+                  <TableCell colSpan={5} className="text-sm text-center">
                     {t("รวม (เฉพาะชำระครบแล้ว)", "Total (complete only)", "合计（仅已完成）")}
                   </TableCell>
-                  <TableCell className="text-sm text-right">฿{totalSales.toLocaleString("th-TH")}</TableCell>
+                  <TableCell className="text-sm text-center">฿{totalSales.toLocaleString("th-TH")}</TableCell>
                   <TableCell />
                 </TableRow>
               </TableFooter>

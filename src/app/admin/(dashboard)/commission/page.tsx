@@ -263,19 +263,6 @@ export default function CommissionPage() {
               setCustomTo(null);
             }}
           />
-          <Select value={ownerFilter} onValueChange={(v) => setOwnerFilter(v ?? ALL)}>
-            <SelectTrigger className="w-40 h-8 text-xs">
-              <SelectValue placeholder={t("พนักงานขายทั้งหมด", "All sales staff", "全部销售员")} />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ALL}>{t("พนักงานขายทั้งหมด", "All sales staff", "全部销售员")}</SelectItem>
-              {ownerOptions.map((o) => (
-                <SelectItem key={o} value={o}>
-                  {o === NO_OWNER ? t("ยังไม่ระบุ", "Not set", "未设置") : o}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
         </div>
       </div>
 
@@ -343,6 +330,19 @@ export default function CommissionPage() {
 
       <div className="bg-white rounded-xl shadow-sm overflow-hidden">
         <div className="px-5 py-3 border-b border-[#E8E5E0] flex items-center gap-2 flex-wrap">
+          <Select value={ownerFilter} onValueChange={(v) => setOwnerFilter(v ?? ALL)}>
+            <SelectTrigger className="w-40 h-8 text-xs">
+              <SelectValue placeholder={t("พนักงานขายทั้งหมด", "All sales staff", "全部销售员")} />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL}>{t("พนักงานขายทั้งหมด", "All sales staff", "全部销售员")}</SelectItem>
+              {ownerOptions.map((o) => (
+                <SelectItem key={o} value={o}>
+                  {o === NO_OWNER ? t("ยังไม่ระบุ", "Not set", "未设置") : o}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <Select value={statusFilter} onValueChange={(v) => setStatusFilter((v ?? ALL) as typeof statusFilter)}>
             <SelectTrigger className="w-44 h-8 text-xs">
               <SelectValue />

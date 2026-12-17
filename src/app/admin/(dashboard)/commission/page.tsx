@@ -218,51 +218,19 @@ export default function CommissionPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-start justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-3">
-          <span className="w-10 h-10 rounded-xl bg-[#C8102E] text-white flex items-center justify-center shrink-0">
-            <Wallet size={20} />
-          </span>
-          <div>
-            <h1 className="text-2xl font-bold text-[#1A1A1A]">{t("คอมมิชชั่น", "Commission", "提成")}</h1>
-            <p className="text-sm text-[#6B6B6B] mt-0.5">
-              {t(
-                "ยอดขายและคอมมิชชั่นตามผู้ดูแล พร้อมรายการคำสั่งซื้อที่ปิดแล้ว",
-                "Sales and commission by owner, with every closed order",
-                "各负责人销售额与提成，附已成交订单明细"
-              )}
-            </p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2 flex-wrap">
-          {RANGES.map((r) => (
-            <button
-              key={r.key}
-              type="button"
-              onClick={() => {
-                setRange(r.key);
-                setCustomFrom(null);
-                setCustomTo(null);
-              }}
-              className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors ${
-                !hasCustomRange && range === r.key ? "bg-[#1A1A1A] text-white" : "bg-[#F0EDE6] text-[#6B6B6B] hover:bg-[#E8E5E0]"
-              }`}
-            >
-              {r.key}
-            </button>
-          ))}
-          <DateRangePicker
-            from={scopeFrom}
-            to={scopeTo}
-            onChange={(f, tt) => {
-              setCustomFrom(f);
-              setCustomTo(tt);
-            }}
-            onClear={() => {
-              setCustomFrom(null);
-              setCustomTo(null);
-            }}
-          />
+      <div className="flex items-center gap-3">
+        <span className="w-10 h-10 rounded-xl bg-[#C8102E] text-white flex items-center justify-center shrink-0">
+          <Wallet size={20} />
+        </span>
+        <div>
+          <h1 className="text-2xl font-bold text-[#1A1A1A]">{t("คอมมิชชั่น", "Commission", "提成")}</h1>
+          <p className="text-sm text-[#6B6B6B] mt-0.5">
+            {t(
+              "ยอดขายและคอมมิชชั่นตามผู้ดูแล พร้อมรายการคำสั่งซื้อที่ปิดแล้ว",
+              "Sales and commission by owner, with every closed order",
+              "各负责人销售额与提成，附已成交订单明细"
+            )}
+          </p>
         </div>
       </div>
 
@@ -330,6 +298,34 @@ export default function CommissionPage() {
 
       <div className="bg-white rounded-xl shadow-sm overflow-hidden">
         <div className="px-5 py-3 border-b border-[#E8E5E0] flex items-center gap-2 flex-wrap">
+          {RANGES.map((r) => (
+            <button
+              key={r.key}
+              type="button"
+              onClick={() => {
+                setRange(r.key);
+                setCustomFrom(null);
+                setCustomTo(null);
+              }}
+              className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors ${
+                !hasCustomRange && range === r.key ? "bg-[#1A1A1A] text-white" : "bg-[#F0EDE6] text-[#6B6B6B] hover:bg-[#E8E5E0]"
+              }`}
+            >
+              {r.key}
+            </button>
+          ))}
+          <DateRangePicker
+            from={scopeFrom}
+            to={scopeTo}
+            onChange={(f, tt) => {
+              setCustomFrom(f);
+              setCustomTo(tt);
+            }}
+            onClear={() => {
+              setCustomFrom(null);
+              setCustomTo(null);
+            }}
+          />
           <Select value={ownerFilter} onValueChange={(v) => setOwnerFilter(v ?? ALL)}>
             <SelectTrigger className="w-40 h-8 text-xs">
               <SelectValue placeholder={t("พนักงานขายทั้งหมด", "All sales staff", "全部销售员")} />

@@ -35,9 +35,22 @@ export async function GET(req: NextRequest) {
   const base = searchParams.get("base") === "inc_vat" ? "inc_vat" : "ex_vat";
 
   const db = supabaseAdmin();
-  const { data: leadsData, error } = await db.from("leads").select("*").eq("status", "converted");
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 400 });
+  // Supabase/PostgREST caps a single request at 1000 rows, so page through
+  // everything instead of silently truncating once converted leads pass 1000
+  // (see the same fix in /api/admin/leads/route.ts).
+  const pageSize = 1000;
+  const leadsData: Lead[] = [];
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await db
+      .from("leads")
+      .select("*")
+      .eq("status", "converted")
+      .range(from, from + pageSize - 1);
+    if (error) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
+    leadsData.push(...(data as Lead[]));
+    if (data.length < pageSize) break;
   }
 
   // Filtered by lead_date, not converted_at — matches Sales Detail's own
@@ -46,7 +59,7 @@ export async function GET(req: NextRequest) {
   // converted_at here (as this route originally did) pulled in leads whose
   // conversion date fell in range but lead_date didn't, producing a bigger
   // "eligible" total than what Sales Detail showed for the same owner/range.
-  const leads = (leadsData as Lead[])
+  const leads = leadsData
     .filter((l) => !from || !to || (l.lead_date >= from && l.lead_date <= to))
     .filter((l) => owner === "all" || (owner === NO_OWNER ? !l.owner : l.owner === owner));
 

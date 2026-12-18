@@ -8,11 +8,23 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const db = supabaseAdmin();
-  const { data, error } = await db.from("leads").select("*").order("lead_date", { ascending: false });
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 400 });
+  // Supabase/PostgREST caps a single request at 1000 rows, so page through
+  // everything instead of silently truncating to the most recent 1000 leads.
+  const pageSize = 1000;
+  const leads: Record<string, unknown>[] = [];
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await db
+      .from("leads")
+      .select("*")
+      .order("lead_date", { ascending: false })
+      .range(from, from + pageSize - 1);
+    if (error) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
+    leads.push(...data);
+    if (data.length < pageSize) break;
   }
-  return NextResponse.json({ leads: data });
+  return NextResponse.json({ leads });
 }
 
 export async function POST(req: NextRequest) {

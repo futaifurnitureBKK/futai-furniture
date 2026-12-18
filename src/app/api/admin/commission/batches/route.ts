@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/lib/supabase/server";
 import { isAdminRequest } from "@/lib/admin-auth";
 import { logActivity } from "@/lib/activity-log";
 import { calcCommission, type CommissionBase, type CommissionMode } from "@/lib/commission";
+import { fetchAllRows } from "@/lib/supabase/paginate";
 
 export async function GET(req: NextRequest) {
   if (!(await isAdminRequest(req))) {
@@ -12,9 +13,15 @@ export async function GET(req: NextRequest) {
   const owner = searchParams.get("owner");
 
   const db = supabaseAdmin();
-  let query = db.from("commission_batches").select("*, commission_splits(*)").order("created_at", { ascending: false });
-  if (owner) query = query.eq("owner", owner);
-  const { data, error } = await query;
+  const { data, error } = await fetchAllRows((from, to) => {
+    let query = db
+      .from("commission_batches")
+      .select("*, commission_splits(*)")
+      .order("created_at", { ascending: false })
+      .range(from, to);
+    if (owner) query = query.eq("owner", owner);
+    return query;
+  });
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 400 });
   }

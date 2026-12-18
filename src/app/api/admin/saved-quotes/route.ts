@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/lib/supabase/server";
 import { isAdminRequest } from "@/lib/admin-auth";
 import { logActivity } from "@/lib/activity-log";
 import { DOC_LABELS } from "@/lib/saved-quote-options";
+import { fetchAllRows } from "@/lib/supabase/paginate";
 
 export async function GET(req: NextRequest) {
   if (!(await isAdminRequest(req))) {
@@ -10,13 +11,16 @@ export async function GET(req: NextRequest) {
   }
   const archived = req.nextUrl.searchParams.get("archived") === "true";
   const db = supabaseAdmin();
-  const { data, error } = await db
-    .from("saved_quotes")
-    .select(
-      "id, doc_type, original_doc_type, doc_no, customer_name, doc_date, status, archived, channel, shipping_date, shipping_address, contact_person, contact_phone, salesperson, notes, items, discount_pct, vat_pct, deposit_pct, updated_at, saved_quote_payments(id, paid_date, amount, percent, payment_type, method, slip_url)"
-    )
-    .eq("archived", archived)
-    .order("updated_at", { ascending: false });
+  const { data, error } = await fetchAllRows((from, to) =>
+    db
+      .from("saved_quotes")
+      .select(
+        "id, doc_type, original_doc_type, doc_no, customer_name, doc_date, status, archived, channel, shipping_date, shipping_address, contact_person, contact_phone, salesperson, notes, items, discount_pct, vat_pct, deposit_pct, updated_at, saved_quote_payments(id, paid_date, amount, percent, payment_type, method, slip_url)"
+      )
+      .eq("archived", archived)
+      .order("updated_at", { ascending: false })
+      .range(from, to)
+  );
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 400 });
   }

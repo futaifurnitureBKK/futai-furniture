@@ -2,27 +2,18 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { isAdminRequest } from "@/lib/admin-auth";
 import { logActivity } from "@/lib/activity-log";
+import { fetchAllRows } from "@/lib/supabase/paginate";
 
 export async function GET(req: NextRequest) {
   if (!(await isAdminRequest(req))) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const db = supabaseAdmin();
-  // Supabase/PostgREST caps a single request at 1000 rows, so page through
-  // everything instead of silently truncating to the most recent 1000 leads.
-  const pageSize = 1000;
-  const leads: Record<string, unknown>[] = [];
-  for (let from = 0; ; from += pageSize) {
-    const { data, error } = await db
-      .from("leads")
-      .select("*")
-      .order("lead_date", { ascending: false })
-      .range(from, from + pageSize - 1);
-    if (error) {
-      return NextResponse.json({ error: error.message }, { status: 400 });
-    }
-    leads.push(...data);
-    if (data.length < pageSize) break;
+  const { data: leads, error } = await fetchAllRows((from, to) =>
+    db.from("leads").select("*").order("lead_date", { ascending: false }).range(from, to)
+  );
+  if (error) {
+    return NextResponse.json({ error: error.message }, { status: 400 });
   }
   return NextResponse.json({ leads });
 }

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { isAdminRequest } from "@/lib/admin-auth";
 import { computeGrandTotal } from "@/lib/saved-quote-options";
+import { fetchAllRows } from "@/lib/supabase/paginate";
 import type { SavedQuoteItem } from "@/types";
 
 // Quotations with a real balance still outstanding — derived straight from
@@ -17,11 +18,14 @@ export async function GET(req: NextRequest) {
   }
   const db = supabaseAdmin();
 
-  const { data: quotes, error } = await db
-    .from("saved_quotes")
-    .select("id, doc_no, customer_name, doc_date, salesperson, discount_pct, vat_pct, items")
-    .eq("doc_type", "quotation")
-    .eq("archived", false);
+  const { data: quotes, error } = await fetchAllRows((from, to) =>
+    db
+      .from("saved_quotes")
+      .select("id, doc_no, customer_name, doc_date, salesperson, discount_pct, vat_pct, items")
+      .eq("doc_type", "quotation")
+      .eq("archived", false)
+      .range(from, to)
+  );
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 400 });
   }
@@ -30,16 +34,19 @@ export async function GET(req: NextRequest) {
   }
 
   const quoteIds = quotes.map((q) => q.id);
-  const { data: payments, error: payErr } = await db
-    .from("saved_quote_payments")
-    .select("quote_id, amount, paid_date")
-    .in("quote_id", quoteIds);
+  const { data: payments, error: payErr } = await fetchAllRows((from, to) =>
+    db
+      .from("saved_quote_payments")
+      .select("quote_id, amount, paid_date")
+      .in("quote_id", quoteIds)
+      .range(from, to)
+  );
   if (payErr) {
     return NextResponse.json({ error: payErr.message }, { status: 400 });
   }
 
   const paidByQuote = new Map<number, { total: number; lastPaidDate: string | null }>();
-  for (const p of payments || []) {
+  for (const p of payments) {
     const cur = paidByQuote.get(p.quote_id) || { total: 0, lastPaidDate: null };
     cur.total += Number(p.amount);
     if (!cur.lastPaidDate || p.paid_date > cur.lastPaidDate) cur.lastPaidDate = p.paid_date;

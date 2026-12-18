@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { isAdminRequest } from "@/lib/admin-auth";
 import { computeGrandTotal } from "@/lib/saved-quote-options";
+import { fetchAllRows } from "@/lib/supabase/paginate";
 import type { Lead, SavedQuoteItem } from "@/types";
 
 const NO_OWNER = "__none";
@@ -35,22 +36,11 @@ export async function GET(req: NextRequest) {
   const base = searchParams.get("base") === "inc_vat" ? "inc_vat" : "ex_vat";
 
   const db = supabaseAdmin();
-  // Supabase/PostgREST caps a single request at 1000 rows, so page through
-  // everything instead of silently truncating once converted leads pass 1000
-  // (see the same fix in /api/admin/leads/route.ts).
-  const pageSize = 1000;
-  const leadsData: Lead[] = [];
-  for (let from = 0; ; from += pageSize) {
-    const { data, error } = await db
-      .from("leads")
-      .select("*")
-      .eq("status", "converted")
-      .range(from, from + pageSize - 1);
-    if (error) {
-      return NextResponse.json({ error: error.message }, { status: 400 });
-    }
-    leadsData.push(...(data as Lead[]));
-    if (data.length < pageSize) break;
+  const { data: leadsData, error } = await fetchAllRows<Lead>((rangeFrom, rangeTo) =>
+    db.from("leads").select("*").eq("status", "converted").range(rangeFrom, rangeTo)
+  );
+  if (error) {
+    return NextResponse.json({ error: error.message }, { status: 400 });
   }
 
   // Filtered by lead_date, not converted_at — matches Sales Detail's own

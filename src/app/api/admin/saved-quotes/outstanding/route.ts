@@ -4,6 +4,7 @@ import { isAdminRequest } from "@/lib/admin-auth";
 import { ensureItemIds } from "@/lib/quote-item-ids";
 import { computeFulfillment } from "@/lib/quote-fulfillment";
 import { computeGrandTotal } from "@/lib/saved-quote-options";
+import { fetchAllRows } from "@/lib/supabase/paginate";
 import type { SavedQuote } from "@/types";
 
 // Quotations that still have something left to ship. Daily Export's
@@ -24,12 +25,15 @@ export async function GET(req: NextRequest) {
   const limit = sku ? 8 : 20;
   const db = supabaseAdmin();
 
-  const { data: quotes, error } = await db
-    .from("saved_quotes")
-    .select("id, doc_no, customer_name, doc_date, discount_pct, vat_pct, items")
-    .eq("doc_type", "quotation")
-    .eq("archived", false)
-    .order("doc_date", { ascending: false });
+  const { data: quotes, error } = await fetchAllRows((from, to) =>
+    db
+      .from("saved_quotes")
+      .select("id, doc_no, customer_name, doc_date, discount_pct, vat_pct, items")
+      .eq("doc_type", "quotation")
+      .eq("archived", false)
+      .order("doc_date", { ascending: false })
+      .range(from, to)
+  );
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 400 });
   }
@@ -38,13 +42,16 @@ export async function GET(req: NextRequest) {
   }
 
   const quoteIds = quotes.map((qt) => qt.id);
-  const { data: exportRows } = await db
-    .from("daily_export_rows")
-    .select("quotation_id, quotation_item_id, qty")
-    .in("quotation_id", quoteIds);
+  const { data: exportRows } = await fetchAllRows((from, to) =>
+    db
+      .from("daily_export_rows")
+      .select("quotation_id, quotation_item_id, qty")
+      .in("quotation_id", quoteIds)
+      .range(from, to)
+  );
 
   const shippedByQuote = new Map<number, Map<string, number>>();
-  for (const row of exportRows || []) {
+  for (const row of exportRows) {
     if (!row.quotation_item_id || row.quotation_id == null) continue;
     if (!shippedByQuote.has(row.quotation_id)) shippedByQuote.set(row.quotation_id, new Map());
     const m = shippedByQuote.get(row.quotation_id)!;

@@ -65,7 +65,7 @@ insert into leads (lead_date, customer_name, channel, segment, status, contact_m
 ('2026-12-18','อดีเทพ สุบิน','facebook','b2c','new','messenger','ช่วยเช็คราคาสินค้าหน่อยได้ไหม','Kan & J'),
 ('2026-12-18','วรารัตน์ ผิวแตง','facebook','b2c','new','messenger','ขอซื้อได้ไหม','Kan & J'),
 ('2026-12-18','สุนี เจ สกุล','facebook','b2c','new','messenger','ขอซื้อได้ไหม','Kan & J'),
-('2026-12-18','วินัย สืบถิ่น','facebook','b2c','engaged','messenger','คุณ: ได้เลยค่ะ รบกวนแจ้งจำนวน...','Kan & J'),
+('2026-12-18','วินัย สืบถิ่น','facebook','b2c','engaged','messenger','คุณ: ได้เลยค่ะ รบกวนแจ้งจำนวนพนักงาน... (น่าจะเป็นคำสั่งซื้อเก้าอี้สำนักงานจำนวนมาก)','Kan & J'),
 ('2026-12-18','Chon Wong','facebook','b2c','followed_1','messenger','คุณ: ได้เลยค่ะ 😊 สามารถดูแคตตาล็อ...','Kan & J'),
 ('2026-12-18','Maximum Kub','facebook','b2c','new','messenger','Maximum ได้ส่งรูปภาพ → 9,975 บาทค่ะ (ไม่มี "คุณ:" นำหน้า — ไม่แน่ใจว่าใครพิมพ์)','Kan & J'),
 ('2026-12-18','Oil Htongseetong','facebook','b2c','engaged','messenger','คุณ: ยินดีค่ะ แจ้งวันที่และช่วงเวลาที่สะดวก...','Kan & J'),

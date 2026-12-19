@@ -1,6 +1,12 @@
--- Kan & J Messenger inbox — 2026-12-18 (Friday / วันศุกร์). Five screenshots,
--- all rows showing "ศ." (day abbreviation, not a clock time) as their
--- timestamp, confirming every one of these is from Friday itself.
+-- SUPERSEDED (2026-12-19): the user confirmed these 25 rows should actually
+-- be dated 2026-12-19, not 2026-12-18 — see
+-- fix-kan-j-2026-12-18-dates-to-2026-12-19.sql, already run against the
+-- live DB. This file is kept as-is for history (it matches what was
+-- actually run first); don't run it again regardless.
+--
+-- Kan & J Messenger inbox — originally dated 2026-12-18 (Friday / วันศุกร์).
+-- Five screenshots, all rows showing "ศ." (day abbreviation, not a clock
+-- time) as their timestamp, which was read as meaning Friday.
 --
 -- A second, later batch of screenshots from 2026-12-19 (Saturday / "today")
 -- re-showed 10 of these same 27 names still at the top of the inbox, each

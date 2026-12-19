@@ -14,7 +14,10 @@ import {
 } from "@/components/ui/table";
 import { useLanguage } from "@/store/language";
 import { CHANNELS, SEGMENTS, STATUSES } from "@/lib/lead-options";
+import { SALESPEOPLE } from "@/lib/saved-quote-options";
 import type { Lead, LeadChannel, LeadSegment, LeadStatus, YesNoUnknown } from "@/types";
+
+const NO_OWNER = "__none";
 
 interface ParsedRow {
   key: string;
@@ -33,6 +36,7 @@ interface ParsedRow {
   notes: string;
   lead_date: string;
   sheet: string;
+  owner: string;
 }
 
 const HEADER_KEYWORDS = {
@@ -218,6 +222,7 @@ export function ImportLeadsDialog({
             notes: notesParts.join(" | "),
             lead_date: leadDate,
             sheet: sheetName,
+            owner: "",
           });
         }
       });
@@ -260,6 +265,7 @@ export function ImportLeadsDialog({
             will_visit_showroom: r.will_visit_showroom,
             needed_by_date: r.needed_by_date || null,
             notes: r.notes,
+            owner: r.owner || null,
           }),
         });
         const data = await res.json();
@@ -320,6 +326,25 @@ export function ImportLeadsDialog({
               จากไฟล์ <span className="font-medium">{fileName}</span> — พบ {rows.length} รายชื่อ, เลือกไว้ {includedCount} รายการ
               ตรวจสอบชื่อ/ช่องทาง/สถานะก่อนกดนำเข้า
             </p>
+            <div className="flex items-center gap-2 shrink-0">
+              <span className="text-xs text-[#6B6B6B]">กำหนดผู้ดูแลทั้งหมดในไฟล์นี้:</span>
+              <Select
+                value=""
+                onValueChange={(v: string | null) =>
+                  setRows((prev) => prev.map((r) => ({ ...r, owner: !v || v === NO_OWNER ? "" : v })))
+                }
+              >
+                <SelectTrigger size="sm" className="h-7 text-xs w-[160px]">
+                  <SelectValue placeholder="เลือกผู้ดูแล..." />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NO_OWNER}>ยังไม่ระบุ</SelectItem>
+                  {SALESPEOPLE.map((name) => (
+                    <SelectItem key={name} value={name}>{name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
             <div className="flex-1 min-h-0 overflow-y-auto border border-[#E8E5E0] rounded-lg">
               <Table>
                 <TableHeader>
@@ -329,6 +354,7 @@ export function ImportLeadsDialog({
                     <TableHead className="text-xs">Channel</TableHead>
                     <TableHead className="text-xs">Segment</TableHead>
                     <TableHead className="text-xs">สถานะเริ่มต้น</TableHead>
+                    <TableHead className="text-xs">ผู้ดูแล</TableHead>
                     <TableHead className="text-xs">หมายเหตุ</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -390,6 +416,22 @@ export function ImportLeadsDialog({
                           <SelectContent>
                             {STATUSES.map((s) => (
                               <SelectItem key={s.value} value={s.value}>{t(s.th, s.en, s.zh)}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </TableCell>
+                      <TableCell>
+                        <Select
+                          value={r.owner || NO_OWNER}
+                          onValueChange={(v: string | null) => updateRow(r.key, { owner: !v || v === NO_OWNER ? "" : v })}
+                        >
+                          <SelectTrigger size="sm" className="h-7 text-xs w-[120px]">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value={NO_OWNER}>ยังไม่ระบุ</SelectItem>
+                            {SALESPEOPLE.map((name) => (
+                              <SelectItem key={name} value={name}>{name}</SelectItem>
                             ))}
                           </SelectContent>
                         </Select>

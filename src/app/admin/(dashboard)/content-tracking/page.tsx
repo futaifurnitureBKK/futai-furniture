@@ -167,7 +167,6 @@ export default function ContentTrackingPage() {
   const [refreshing, setRefreshing] = useState(false);
   const [uploadingCell, setUploadingCell] = useState<string | null>(null);
   const [dragOverCell, setDragOverCell] = useState<string | null>(null);
-  const [hoveredCell, setHoveredCell] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [addOpen, setAddOpen] = useState(false);
@@ -430,31 +429,20 @@ export default function ContentTrackingPage() {
       .catch(() => toast.error(t("คัดลอกไม่สำเร็จ", "Could not copy", "复制失败")));
   }
 
-  // Ctrl+V anywhere on the page adds the clipboard's image to whichever cell
-  // the mouse is hovering (or the open photo dialog, if one's open) — no
-  // need to click into a cell first, which would otherwise pop the native
-  // file picker since these cells double as click-to-browse upload targets.
+  // Ctrl+V while the photo dialog (for a cell that already has photos) is
+  // open adds the clipboard's image to it — new empty cells use the
+  // "แปะลิงก์" link flow instead, so there's no hover target to paste onto.
   useEffect(() => {
     function handlePaste(e: ClipboardEvent) {
       const file = imageFromClipboard(e);
-      if (!file) return;
-      if (cellDialog) {
-        e.preventDefault();
-        addImageToCell(cellDialog.employeeId, cellDialog.platform, file);
-        return;
-      }
-      if (hoveredCell) {
-        const sep = hoveredCell.indexOf("-");
-        const employeeId = Number(hoveredCell.slice(0, sep));
-        const platform = hoveredCell.slice(sep + 1);
-        e.preventDefault();
-        addImageToCell(employeeId, platform, file);
-      }
+      if (!file || !cellDialog) return;
+      e.preventDefault();
+      addImageToCell(cellDialog.employeeId, cellDialog.platform, file);
     }
     window.addEventListener("paste", handlePaste);
     return () => window.removeEventListener("paste", handlePaste);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cellDialog, hoveredCell]);
+  }, [cellDialog]);
 
   async function removeImageFromCell(post: Post, imageUrl: string) {
     const nextUrls = post.image_urls.filter((u) => u !== imageUrl);
@@ -647,27 +635,26 @@ export default function ContentTrackingPage() {
                         const post = postByCell.get(cellKey);
                         const hasLink = !!post?.post_url;
                         const hasImage = !!post && post.image_urls.length > 0;
-                        const isUploading = uploadingCell === cellKey;
                         const meta = hasLink || hasImage ? STATUS_META[post!.status] : null;
                         return (
                           <td key={platform.key} className="p-2">
                             {hasLink ? (
-                              <div className="w-20 mx-auto flex flex-col items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-1.5 py-2">
+                              <div className="w-[124px] h-[74px] mx-auto rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-2 flex flex-col items-center justify-between">
                                 <a
                                   href={post!.post_url!}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="w-full inline-flex items-center justify-center gap-1 px-1.5 py-1 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-semibold transition-colors"
+                                  className="w-full inline-flex items-center justify-center gap-1 px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors"
                                 >
-                                  <ExternalLink size={10} />
+                                  <ExternalLink size={12} />
                                   {t("เปิดลิงก์", "Open", "打开")}
                                 </a>
-                                <div className="flex items-center justify-center gap-2 text-[10px] font-medium text-emerald-800">
-                                  <button type="button" className="hover:underline" onClick={() => openLinkDialog(emp.id, platform.key)}>
+                                <div className="flex items-center justify-center gap-3 text-[11px] font-medium text-emerald-800">
+                                  <button type="button" className="hover:underline hover:text-emerald-950 transition-colors" onClick={() => openLinkDialog(emp.id, platform.key)}>
                                     {t("แก้", "Edit", "编辑")}
                                   </button>
                                   <span className="text-emerald-300">|</span>
-                                  <button type="button" className="hover:underline" onClick={() => copyLink(post!.post_url!)}>
+                                  <button type="button" className="hover:underline hover:text-emerald-950 transition-colors" onClick={() => copyLink(post!.post_url!)}>
                                     {t("คัดลอก", "Copy", "复制")}
                                   </button>
                                 </div>
@@ -692,55 +679,16 @@ export default function ContentTrackingPage() {
                                 <span className="text-[10px] text-[#9CA3AF] tabular-nums">{fmtTime(post!.updated_at)}</span>
                               </button>
                             ) : (
-                              <div className="flex flex-col items-center gap-1">
-                                <label
-                                  tabIndex={0}
-                                  onMouseEnter={() => setHoveredCell(cellKey)}
-                                  onMouseLeave={() => setHoveredCell((k) => (k === cellKey ? null : k))}
-                                  onDragOver={(e) => {
-                                    e.preventDefault();
-                                    setDragOverCell(cellKey);
-                                  }}
-                                  onDragLeave={() => setDragOverCell((k) => (k === cellKey ? null : k))}
-                                  onDrop={(e) => {
-                                    e.preventDefault();
-                                    setDragOverCell((k) => (k === cellKey ? null : k));
-                                    const file = e.dataTransfer.files?.[0];
-                                    if (file) addImageToCell(emp.id, platform.key, file);
-                                  }}
-                                  title={t("วางเมาส์ไว้ตรงนี้แล้วกด Ctrl+V เพื่อแปะรูปได้เลย", "Hover here and press Ctrl+V to paste an image", "鼠标悬停在此处并按 Ctrl+V 粘贴图片")}
-                                  className="w-full flex flex-col items-center gap-1 cursor-pointer group mx-auto focus:outline-none"
-                                >
-                                  <span
-                                    className={`relative w-16 h-16 rounded-lg border border-dashed flex items-center justify-center transition-colors mx-auto ${
-                                      dragOverCell === cellKey
-                                        ? "border-[#C8102E] border-2 bg-[#C8102E]/5"
-                                        : "border-[#E8E5E0] bg-[#FAF7F2] group-hover:border-[#C8102E] group-hover:bg-white"
-                                    }`}
-                                  >
-                                    <input
-                                      type="file"
-                                      accept="image/*"
-                                      className="hidden"
-                                      disabled={isUploading}
-                                      onChange={(e) => {
-                                        if (e.target.files?.[0]) addImageToCell(emp.id, platform.key, e.target.files[0]);
-                                        e.target.value = "";
-                                      }}
-                                    />
-                                    {isUploading ? <Loader2 size={16} className="animate-spin text-[#9CA3AF]" /> : <Plus size={18} className="text-[#C8C5BE]" />}
-                                  </span>
-                                  <span className="text-[10px] text-[#9CA3AF]">{t("ยังไม่โพสต์", "Not posted", "未发布")}</span>
-                                </label>
-                                <button
-                                  type="button"
-                                  onClick={() => openLinkDialog(emp.id, platform.key)}
-                                  className="inline-flex items-center gap-0.5 text-[10px] text-[#9CA3AF] hover:text-[#C8102E] transition-colors"
-                                >
-                                  <Link2 size={9} />
-                                  {t("แปะลิงก์", "Paste link", "粘贴链接")}
-                                </button>
-                              </div>
+                              <button
+                                type="button"
+                                onClick={() => openLinkDialog(emp.id, platform.key)}
+                                className="add-link-btn w-[124px] h-[74px] mx-auto rounded-xl border border-dashed border-[#E8E5E0] bg-[#FAF7F2] hover:bg-red-50/40 hover:border-[#C8102E] text-[#9CA3AF] hover:text-[#C8102E] transition-colors flex flex-col items-center justify-center gap-1 group"
+                              >
+                                <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-white border border-[#E8E5E0] group-hover:border-red-200 text-[#9CA3AF] group-hover:text-[#C8102E] transition-colors">
+                                  <Link2 size={13} />
+                                </span>
+                                <span className="text-xs font-medium">{t("+ แปะลิงก์", "+ Paste link", "+ 粘贴链接")}</span>
+                              </button>
                             )}
                           </td>
                         );

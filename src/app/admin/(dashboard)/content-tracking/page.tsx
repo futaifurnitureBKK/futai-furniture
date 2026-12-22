@@ -1,9 +1,8 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import Image from "next/image";
 import {
-  ChevronLeft, ChevronRight, Loader2, Plus, Trash2, Pencil, ImageOff, Search,
-  Music2, Megaphone, X, CalendarDays, RefreshCw, Link2, ExternalLink,
+  ChevronLeft, ChevronRight, Loader2, Plus, Trash2, Pencil, Search,
+  Music2, Megaphone, CalendarDays, RefreshCw, Link2, ExternalLink,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -63,11 +62,6 @@ const PLATFORMS: { key: string; label: string; color: string; Icon: (p: { classN
   { key: "douyin", label: "抖音", color: "#1A1A1A", Icon: (p) => <Music2 className={p.className} /> },
 ];
 
-const STATUS_META = {
-  posted: { th: "โพสต์แล้ว", en: "Posted", zh: "已发布", className: "bg-emerald-100 text-emerald-700" },
-  pending: { th: "รอโพสต์", en: "Pending", zh: "待发布", className: "bg-orange-100 text-orange-700" },
-};
-
 const AVATAR_COLORS = ["#3B82F6", "#10B981", "#F59E0B", "#EF4444", "#8B5CF6", "#EC4899", "#06B6D4", "#84CC16"];
 function avatarColor(id: number) {
   return AVATAR_COLORS[id % AVATAR_COLORS.length];
@@ -86,14 +80,6 @@ function addDays(dateStr: string, delta: number) {
   const d = new Date(dateStr + "T00:00:00");
   d.setDate(d.getDate() + delta);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-function fmtTime(iso: string) {
-  try {
-    const d = new Date(iso);
-    return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-  } catch {
-    return "-";
-  }
 }
 function fmtDateDisplay(dateStr: string, lang: "th" | "en" | "zh" = "th") {
   const d = new Date(dateStr + "T00:00:00");
@@ -132,28 +118,6 @@ function daysBetween(from: string, to: string): number {
   return Math.round((b.getTime() - a.getTime()) / 86400000) + 1;
 }
 
-async function uploadImage(file: File): Promise<string> {
-  const form = new FormData();
-  form.append("file", file);
-  const res = await fetch("/api/products/upload", { method: "POST", body: form });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error || "Upload failed");
-  return data.url as string;
-}
-
-// Pulls the first pasted image out of a clipboard event, e.g. a screenshot
-// copied straight from another app — lets a cell be filled without saving a
-// file to disk first. Structurally typed so it accepts both React's
-// synthetic ClipboardEvent and the native one from a window-level listener.
-function imageFromClipboard(e: { clipboardData: DataTransfer | null }): File | null {
-  const items = e.clipboardData?.items;
-  if (!items) return null;
-  for (let i = 0; i < items.length; i++) {
-    if (items[i].type.startsWith("image/")) return items[i].getAsFile();
-  }
-  return null;
-}
-
 type StatusFilter = "all" | "posted" | "pending" | "none";
 
 export default function ContentTrackingPage() {
@@ -165,8 +129,6 @@ export default function ContentTrackingPage() {
   const [rangePosts, setRangePosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [uploadingCell, setUploadingCell] = useState<string | null>(null);
-  const [dragOverCell, setDragOverCell] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [addOpen, setAddOpen] = useState(false);
@@ -176,7 +138,6 @@ export default function ContentTrackingPage() {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editName, setEditName] = useState("");
   const [editRole, setEditRole] = useState("");
-  const [cellDialog, setCellDialog] = useState<{ employeeId: number; platform: string } | null>(null);
   const [linkDialog, setLinkDialog] = useState<{ employeeId: number; platform: string } | null>(null);
   const [linkInput, setLinkInput] = useState("");
   const [linkError, setLinkError] = useState("");
@@ -251,7 +212,7 @@ export default function ContentTrackingPage() {
 
   function cellStatus(employeeId: number, platform: string): "posted" | "pending" | "none" {
     const post = postByCell.get(`${employeeId}-${platform}`);
-    if (!post || (post.image_urls.length === 0 && !post.post_url)) return "none";
+    if (!post || !post.post_url) return "none";
     return post.status;
   }
 
@@ -278,7 +239,7 @@ export default function ContentTrackingPage() {
   // backs the summary card only; the grid itself always stays per-day.
   const periodOverall = useMemo(() => {
     if (rangeKey === "1d") return overall;
-    const posted = rangePosts.filter((p) => p.status === "posted" && (p.image_urls.length > 0 || p.post_url)).length;
+    const posted = rangePosts.filter((p) => p.status === "posted" && p.post_url).length;
     const total = employees.length * PLATFORMS.length * daysBetween(rangeFrom, rangeTo);
     return { posted, total, pct: total > 0 ? Math.round((posted / total) * 100) : 0 };
   }, [rangeKey, rangePosts, employees, rangeFrom, rangeTo, overall]);
@@ -335,26 +296,6 @@ export default function ContentTrackingPage() {
     if (!res.ok) {
       setEmployees(prev);
       toast.error(t("ลบไม่สำเร็จ", "Delete failed", "删除失败"));
-    }
-  }
-
-  async function addImageToCell(employeeId: number, platform: string, file: File) {
-    const cellKey = `${employeeId}-${platform}`;
-    setUploadingCell(cellKey);
-    try {
-      const url = await uploadImage(file);
-      const res = await fetch("/api/admin/content-tracking/posts", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ employee_id: employeeId, platform, post_date: date, image_url: url }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Save failed");
-      setPosts((prev) => [...prev.filter((p) => p.id !== data.post.id), data.post]);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : t("อัปโหลดรูปไม่สำเร็จ", "Upload failed", "上传失败"));
-    } finally {
-      setUploadingCell(null);
     }
   }
 
@@ -429,59 +370,12 @@ export default function ContentTrackingPage() {
       .catch(() => toast.error(t("คัดลอกไม่สำเร็จ", "Could not copy", "复制失败")));
   }
 
-  // Ctrl+V while the photo dialog (for a cell that already has photos) is
-  // open adds the clipboard's image to it — new empty cells use the
-  // "แปะลิงก์" link flow instead, so there's no hover target to paste onto.
-  useEffect(() => {
-    function handlePaste(e: ClipboardEvent) {
-      const file = imageFromClipboard(e);
-      if (!file || !cellDialog) return;
-      e.preventDefault();
-      addImageToCell(cellDialog.employeeId, cellDialog.platform, file);
-    }
-    window.addEventListener("paste", handlePaste);
-    return () => window.removeEventListener("paste", handlePaste);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cellDialog]);
-
-  async function removeImageFromCell(post: Post, imageUrl: string) {
-    const nextUrls = post.image_urls.filter((u) => u !== imageUrl);
-    setPosts((prev) => prev.map((p) => (p.id === post.id ? { ...p, image_urls: nextUrls } : p)));
-    const res = await fetch(`/api/admin/content-tracking/posts/${post.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ image_urls: nextUrls }),
-    });
-    if (!res.ok) {
-      setPosts((prev) => prev.map((p) => (p.id === post.id ? post : p)));
-      toast.error(t("ลบรูปไม่สำเร็จ", "Could not remove photo", "删除失败"));
-    }
-  }
-
-  async function toggleStatus(post: Post) {
-    const nextStatus = post.status === "posted" ? "pending" : "posted";
-    setPosts((prev) => prev.map((p) => (p.id === post.id ? { ...p, status: nextStatus } : p)));
-    const res = await fetch(`/api/admin/content-tracking/posts/${post.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status: nextStatus }),
-    });
-    if (!res.ok) {
-      setPosts((prev) => prev.map((p) => (p.id === post.id ? post : p)));
-      toast.error(t("อัปเดตสถานะไม่สำเร็จ", "Could not update status", "更新状态失败"));
-    }
-  }
-
   const STATUS_FILTERS: { key: StatusFilter; th: string; en: string; zh: string }[] = [
     { key: "all", th: "ทั้งหมด", en: "All", zh: "全部" },
     { key: "posted", th: "โพสต์แล้ว", en: "Posted", zh: "已发布" },
     { key: "pending", th: "รอโพสต์", en: "Pending", zh: "待发布" },
     { key: "none", th: "ยังไม่โพสต์", en: "Not started", zh: "未开始" },
   ];
-
-  const cellDialogPost = cellDialog ? postByCell.get(`${cellDialog.employeeId}-${cellDialog.platform}`) : undefined;
-  const cellDialogEmployee = cellDialog ? employees.find((e) => e.id === cellDialog.employeeId) : undefined;
-  const cellDialogPlatform = cellDialog ? PLATFORMS.find((p) => p.key === cellDialog.platform) : undefined;
 
   return (
     <div className="space-y-4">
@@ -634,8 +528,6 @@ export default function ContentTrackingPage() {
                         const cellKey = `${emp.id}-${platform.key}`;
                         const post = postByCell.get(cellKey);
                         const hasLink = !!post?.post_url;
-                        const hasImage = !!post && post.image_urls.length > 0;
-                        const meta = hasLink || hasImage ? STATUS_META[post!.status] : null;
                         return (
                           <td key={platform.key} className="p-2">
                             {hasLink ? (
@@ -659,25 +551,6 @@ export default function ContentTrackingPage() {
                                   </button>
                                 </div>
                               </div>
-                            ) : hasImage ? (
-                              <button
-                                type="button"
-                                onClick={() => setCellDialog({ employeeId: emp.id, platform: platform.key })}
-                                className="w-full flex flex-col items-center gap-1 group"
-                              >
-                                <span className="relative w-16 h-16 rounded-lg overflow-hidden border border-[#E8E5E0] bg-[#F5F3EF] mx-auto">
-                                  <Image src={post!.image_urls[0]} alt="" fill sizes="64px" className="object-cover group-hover:opacity-80 transition-opacity" />
-                                  {post!.image_urls.length > 1 && (
-                                    <span className="absolute bottom-0 right-0 bg-black/70 text-white text-[9px] px-1 rounded-tl">
-                                      +{post!.image_urls.length - 1}
-                                    </span>
-                                  )}
-                                </span>
-                                <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded-full ${meta!.className}`}>
-                                  {t(meta!.th, meta!.en, meta!.zh)}
-                                </span>
-                                <span className="text-[10px] text-[#9CA3AF] tabular-nums">{fmtTime(post!.updated_at)}</span>
-                              </button>
                             ) : (
                               <button
                                 type="button"
@@ -832,86 +705,6 @@ export default function ContentTrackingPage() {
               </div>
             </div>
           </div>
-        </DialogContent>
-      </Dialog>
-
-      {/* Cell detail — photos + status */}
-      <Dialog open={!!cellDialog} onOpenChange={(v) => !v && setCellDialog(null)}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>
-              {cellDialogEmployee?.name} · {cellDialogPlatform?.label}
-            </DialogTitle>
-          </DialogHeader>
-          {cellDialogPost && (
-            <div className="space-y-3">
-              <button
-                type="button"
-                onClick={() => toggleStatus(cellDialogPost)}
-                className={`text-xs font-medium px-2.5 py-1 rounded-full ${STATUS_META[cellDialogPost.status].className}`}
-              >
-                {t(STATUS_META[cellDialogPost.status].th, STATUS_META[cellDialogPost.status].en, STATUS_META[cellDialogPost.status].zh)}
-                {" · "}
-                {t("กดเพื่อเปลี่ยนสถานะ", "tap to toggle", "点击切换")}
-              </button>
-              <div className="grid grid-cols-3 gap-2">
-                {cellDialogPost.image_urls.map((url) => (
-                  <div key={url} className="relative aspect-square rounded-lg overflow-hidden border border-[#E8E5E0] group">
-                    <a href={url} target="_blank" rel="noreferrer" className="block w-full h-full relative">
-                      <Image src={url} alt="" fill sizes="120px" className="object-cover" />
-                    </a>
-                    <button
-                      type="button"
-                      onClick={() => removeImageFromCell(cellDialogPost, url)}
-                      aria-label={t("ลบรูป", "Remove photo", "删除图片")}
-                      className="absolute top-1 right-1 bg-black/60 text-white w-5 h-5 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
-                    >
-                      <X size={11} />
-                    </button>
-                  </div>
-                ))}
-                <label
-                  tabIndex={0}
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    setDragOverCell("__dialog__");
-                  }}
-                  onDragLeave={() => setDragOverCell((k) => (k === "__dialog__" ? null : k))}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    setDragOverCell((k) => (k === "__dialog__" ? null : k));
-                    const file = e.dataTransfer.files?.[0];
-                    if (file && cellDialog) addImageToCell(cellDialog.employeeId, cellDialog.platform, file);
-                  }}
-                  title={t("กด Ctrl+V เพื่อแปะรูปได้เลย", "Press Ctrl+V to paste an image", "按 Ctrl+V 粘贴图片")}
-                  className={`relative aspect-square rounded-lg border border-dashed flex items-center justify-center cursor-pointer transition-colors focus:outline-none ${
-                    dragOverCell === "__dialog__" ? "border-[#C8102E] border-2 bg-[#C8102E]/5" : "border-[#E8E5E0] hover:border-[#C8102E] hover:bg-[#FAF7F2]"
-                  }`}
-                >
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={(e) => {
-                      if (e.target.files?.[0] && cellDialog) addImageToCell(cellDialog.employeeId, cellDialog.platform, e.target.files[0]);
-                      e.target.value = "";
-                    }}
-                  />
-                  {uploadingCell === `${cellDialog?.employeeId}-${cellDialog?.platform}` ? (
-                    <Loader2 size={16} className="animate-spin text-[#9CA3AF]" />
-                  ) : (
-                    <Plus size={18} className="text-[#C8C5BE]" />
-                  )}
-                </label>
-              </div>
-            </div>
-          )}
-          {!cellDialogPost && (
-            <p className="text-sm text-[#9CA3AF] text-center py-4">
-              <ImageOff size={20} className="mx-auto mb-2" />
-              {t("ยังไม่มีรูป", "No photos yet", "暂无照片")}
-            </p>
-          )}
         </DialogContent>
       </Dialog>
     </div>

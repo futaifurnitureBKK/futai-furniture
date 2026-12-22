@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import {
   ChevronLeft, ChevronRight, Loader2, Plus, Trash2, Pencil, ImageOff, Search,
-  Music2, Megaphone, X, CalendarDays, RefreshCw,
+  Music2, Megaphone, X, CalendarDays, RefreshCw, Link2, ExternalLink,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -27,6 +27,7 @@ interface Post {
   platform: string;
   post_date: string;
   image_urls: string[];
+  post_url: string | null;
   status: "pending" | "posted";
   updated_at: string;
 }
@@ -177,6 +178,10 @@ export default function ContentTrackingPage() {
   const [editName, setEditName] = useState("");
   const [editRole, setEditRole] = useState("");
   const [cellDialog, setCellDialog] = useState<{ employeeId: number; platform: string } | null>(null);
+  const [linkDialog, setLinkDialog] = useState<{ employeeId: number; platform: string } | null>(null);
+  const [linkInput, setLinkInput] = useState("");
+  const [linkError, setLinkError] = useState("");
+  const [savingLink, setSavingLink] = useState(false);
 
   async function loadEmployees() {
     const res = await fetch("/api/admin/content-tracking/employees");
@@ -247,7 +252,7 @@ export default function ContentTrackingPage() {
 
   function cellStatus(employeeId: number, platform: string): "posted" | "pending" | "none" {
     const post = postByCell.get(`${employeeId}-${platform}`);
-    if (!post || post.image_urls.length === 0) return "none";
+    if (!post || (post.image_urls.length === 0 && !post.post_url)) return "none";
     return post.status;
   }
 
@@ -274,7 +279,7 @@ export default function ContentTrackingPage() {
   // backs the summary card only; the grid itself always stays per-day.
   const periodOverall = useMemo(() => {
     if (rangeKey === "1d") return overall;
-    const posted = rangePosts.filter((p) => p.status === "posted" && p.image_urls.length > 0).length;
+    const posted = rangePosts.filter((p) => p.status === "posted" && (p.image_urls.length > 0 || p.post_url)).length;
     const total = employees.length * PLATFORMS.length * daysBetween(rangeFrom, rangeTo);
     return { posted, total, pct: total > 0 ? Math.round((posted / total) * 100) : 0 };
   }, [rangeKey, rangePosts, employees, rangeFrom, rangeTo, overall]);
@@ -352,6 +357,77 @@ export default function ContentTrackingPage() {
     } finally {
       setUploadingCell(null);
     }
+  }
+
+  function openLinkDialog(employeeId: number, platform: string) {
+    const post = postByCell.get(`${employeeId}-${platform}`);
+    setLinkInput(post?.post_url || "");
+    setLinkError("");
+    setLinkDialog({ employeeId, platform });
+  }
+
+  async function saveLink() {
+    if (!linkDialog) return;
+    const url = linkInput.trim();
+    if (!/^https?:\/\/.+/i.test(url)) {
+      setLinkError(t("กรุณาใส่ลิงก์ที่ถูกต้อง ขึ้นต้นด้วย http:// หรือ https://", "Enter a valid link starting with http:// or https://", "请输入以 http:// 或 https:// 开头的有效链接"));
+      return;
+    }
+    setSavingLink(true);
+    try {
+      const existing = postByCell.get(`${linkDialog.employeeId}-${linkDialog.platform}`);
+      const res = existing
+        ? await fetch(`/api/admin/content-tracking/posts/${existing.id}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ post_url: url, status: "posted" }),
+          })
+        : await fetch("/api/admin/content-tracking/posts", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ employee_id: linkDialog.employeeId, platform: linkDialog.platform, post_date: date, post_url: url }),
+          });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Save failed");
+      setPosts((prev) => [...prev.filter((p) => p.id !== data.post.id), data.post]);
+      setLinkDialog(null);
+    } catch (err) {
+      setLinkError(err instanceof Error ? err.message : t("บันทึกลิงก์ไม่สำเร็จ", "Could not save link", "保存链接失败"));
+    } finally {
+      setSavingLink(false);
+    }
+  }
+
+  async function deleteLink() {
+    if (!linkDialog) return;
+    const existing = postByCell.get(`${linkDialog.employeeId}-${linkDialog.platform}`);
+    if (!existing) {
+      setLinkDialog(null);
+      return;
+    }
+    setSavingLink(true);
+    try {
+      const res = await fetch(`/api/admin/content-tracking/posts/${existing.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ post_url: null }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Delete failed");
+      setPosts((prev) => [...prev.filter((p) => p.id !== data.post.id), data.post]);
+      setLinkDialog(null);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : t("ลบลิงก์ไม่สำเร็จ", "Could not remove link", "删除链接失败"));
+    } finally {
+      setSavingLink(false);
+    }
+  }
+
+  function copyLink(url: string) {
+    navigator.clipboard
+      .writeText(url)
+      .then(() => toast.success(t("คัดลอกลิงก์แล้ว", "Link copied", "链接已复制")))
+      .catch(() => toast.error(t("คัดลอกไม่สำเร็จ", "Could not copy", "复制失败")));
   }
 
   // Ctrl+V anywhere on the page adds the clipboard's image to whichever cell
@@ -569,12 +645,34 @@ export default function ContentTrackingPage() {
                       {PLATFORMS.map((platform) => {
                         const cellKey = `${emp.id}-${platform.key}`;
                         const post = postByCell.get(cellKey);
+                        const hasLink = !!post?.post_url;
                         const hasImage = !!post && post.image_urls.length > 0;
                         const isUploading = uploadingCell === cellKey;
-                        const meta = hasImage ? STATUS_META[post!.status] : null;
+                        const meta = hasLink || hasImage ? STATUS_META[post!.status] : null;
                         return (
                           <td key={platform.key} className="p-2">
-                            {hasImage ? (
+                            {hasLink ? (
+                              <div className="w-20 mx-auto flex flex-col items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-1.5 py-2">
+                                <a
+                                  href={post!.post_url!}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="w-full inline-flex items-center justify-center gap-1 px-1.5 py-1 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-semibold transition-colors"
+                                >
+                                  <ExternalLink size={10} />
+                                  {t("เปิดลิงก์", "Open", "打开")}
+                                </a>
+                                <div className="flex items-center justify-center gap-2 text-[10px] font-medium text-emerald-800">
+                                  <button type="button" className="hover:underline" onClick={() => openLinkDialog(emp.id, platform.key)}>
+                                    {t("แก้", "Edit", "编辑")}
+                                  </button>
+                                  <span className="text-emerald-300">|</span>
+                                  <button type="button" className="hover:underline" onClick={() => copyLink(post!.post_url!)}>
+                                    {t("คัดลอก", "Copy", "复制")}
+                                  </button>
+                                </div>
+                              </div>
+                            ) : hasImage ? (
                               <button
                                 type="button"
                                 onClick={() => setCellDialog({ employeeId: emp.id, platform: platform.key })}
@@ -594,46 +692,55 @@ export default function ContentTrackingPage() {
                                 <span className="text-[10px] text-[#9CA3AF] tabular-nums">{fmtTime(post!.updated_at)}</span>
                               </button>
                             ) : (
-                              <label
-                                tabIndex={0}
-                                onMouseEnter={() => setHoveredCell(cellKey)}
-                                onMouseLeave={() => setHoveredCell((k) => (k === cellKey ? null : k))}
-                                onDragOver={(e) => {
-                                  e.preventDefault();
-                                  setDragOverCell(cellKey);
-                                }}
-                                onDragLeave={() => setDragOverCell((k) => (k === cellKey ? null : k))}
-                                onDrop={(e) => {
-                                  e.preventDefault();
-                                  setDragOverCell((k) => (k === cellKey ? null : k));
-                                  const file = e.dataTransfer.files?.[0];
-                                  if (file) addImageToCell(emp.id, platform.key, file);
-                                }}
-                                title={t("วางเมาส์ไว้ตรงนี้แล้วกด Ctrl+V เพื่อแปะรูปได้เลย", "Hover here and press Ctrl+V to paste an image", "鼠标悬停在此处并按 Ctrl+V 粘贴图片")}
-                                className="w-full flex flex-col items-center gap-1 cursor-pointer group mx-auto focus:outline-none"
-                              >
-                                <span
-                                  className={`relative w-16 h-16 rounded-lg border border-dashed flex items-center justify-center transition-colors mx-auto ${
-                                    dragOverCell === cellKey
-                                      ? "border-[#C8102E] border-2 bg-[#C8102E]/5"
-                                      : "border-[#E8E5E0] bg-[#FAF7F2] group-hover:border-[#C8102E] group-hover:bg-white"
-                                  }`}
+                              <div className="flex flex-col items-center gap-1">
+                                <label
+                                  tabIndex={0}
+                                  onMouseEnter={() => setHoveredCell(cellKey)}
+                                  onMouseLeave={() => setHoveredCell((k) => (k === cellKey ? null : k))}
+                                  onDragOver={(e) => {
+                                    e.preventDefault();
+                                    setDragOverCell(cellKey);
+                                  }}
+                                  onDragLeave={() => setDragOverCell((k) => (k === cellKey ? null : k))}
+                                  onDrop={(e) => {
+                                    e.preventDefault();
+                                    setDragOverCell((k) => (k === cellKey ? null : k));
+                                    const file = e.dataTransfer.files?.[0];
+                                    if (file) addImageToCell(emp.id, platform.key, file);
+                                  }}
+                                  title={t("วางเมาส์ไว้ตรงนี้แล้วกด Ctrl+V เพื่อแปะรูปได้เลย", "Hover here and press Ctrl+V to paste an image", "鼠标悬停在此处并按 Ctrl+V 粘贴图片")}
+                                  className="w-full flex flex-col items-center gap-1 cursor-pointer group mx-auto focus:outline-none"
                                 >
-                                  <input
-                                    type="file"
-                                    accept="image/*"
-                                    className="hidden"
-                                    disabled={isUploading}
-                                    onChange={(e) => {
-                                      if (e.target.files?.[0]) addImageToCell(emp.id, platform.key, e.target.files[0]);
-                                      e.target.value = "";
-                                    }}
-                                  />
-                                  {isUploading ? <Loader2 size={16} className="animate-spin text-[#9CA3AF]" /> : <Plus size={18} className="text-[#C8C5BE]" />}
-                                </span>
-                                <span className="text-[10px] text-[#9CA3AF]">{t("ยังไม่โพสต์", "Not posted", "未发布")}</span>
-                                <span className="text-[10px] text-[#C8C5BE]">-</span>
-                              </label>
+                                  <span
+                                    className={`relative w-16 h-16 rounded-lg border border-dashed flex items-center justify-center transition-colors mx-auto ${
+                                      dragOverCell === cellKey
+                                        ? "border-[#C8102E] border-2 bg-[#C8102E]/5"
+                                        : "border-[#E8E5E0] bg-[#FAF7F2] group-hover:border-[#C8102E] group-hover:bg-white"
+                                    }`}
+                                  >
+                                    <input
+                                      type="file"
+                                      accept="image/*"
+                                      className="hidden"
+                                      disabled={isUploading}
+                                      onChange={(e) => {
+                                        if (e.target.files?.[0]) addImageToCell(emp.id, platform.key, e.target.files[0]);
+                                        e.target.value = "";
+                                      }}
+                                    />
+                                    {isUploading ? <Loader2 size={16} className="animate-spin text-[#9CA3AF]" /> : <Plus size={18} className="text-[#C8C5BE]" />}
+                                  </span>
+                                  <span className="text-[10px] text-[#9CA3AF]">{t("ยังไม่โพสต์", "Not posted", "未发布")}</span>
+                                </label>
+                                <button
+                                  type="button"
+                                  onClick={() => openLinkDialog(emp.id, platform.key)}
+                                  className="inline-flex items-center gap-0.5 text-[10px] text-[#9CA3AF] hover:text-[#C8102E] transition-colors"
+                                >
+                                  <Link2 size={9} />
+                                  {t("แปะลิงก์", "Paste link", "粘贴链接")}
+                                </button>
+                              </div>
                             )}
                           </td>
                         );
@@ -725,6 +832,57 @@ export default function ContentTrackingPage() {
               {addingEmployee ? <Loader2 size={14} className="mr-1.5 animate-spin" /> : <Plus size={14} className="mr-1.5" />}
               {t("เพิ่ม", "Add", "添加")}
             </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Paste / edit post link */}
+      <Dialog open={!!linkDialog} onOpenChange={(v) => !v && setLinkDialog(null)}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>
+              {linkDialog &&
+                `${employees.find((e) => e.id === linkDialog.employeeId)?.name ?? ""} · ${
+                  PLATFORMS.find((p) => p.key === linkDialog.platform)?.label ?? ""
+                }`}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div>
+              <label className="text-xs text-[#6B6B6B]">{t("URL ลิงก์โพสต์", "Post link URL", "帖子链接")}</label>
+              <Input
+                className="mt-1"
+                value={linkInput}
+                onChange={(e) => {
+                  setLinkInput(e.target.value);
+                  setLinkError("");
+                }}
+                placeholder="https://www.facebook.com/..."
+                autoFocus
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") saveLink();
+                }}
+              />
+              {linkError && <p className="text-xs text-red-500 mt-1.5">{linkError}</p>}
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              {postByCell.get(`${linkDialog?.employeeId}-${linkDialog?.platform}`)?.post_url ? (
+                <Button variant="ghost" className="text-red-500 hover:text-red-600" onClick={deleteLink} disabled={savingLink}>
+                  {t("ลบลิงก์", "Remove link", "删除链接")}
+                </Button>
+              ) : (
+                <span />
+              )}
+              <div className="flex items-center gap-2">
+                <Button variant="outline" onClick={() => setLinkDialog(null)} disabled={savingLink}>
+                  {t("ยกเลิก", "Cancel", "取消")}
+                </Button>
+                <Button onClick={saveLink} disabled={savingLink || !linkInput.trim()}>
+                  {savingLink ? <Loader2 size={14} className="mr-1.5 animate-spin" /> : null}
+                  {t("บันทึก", "Save", "保存")}
+                </Button>
+              </div>
+            </div>
           </div>
         </DialogContent>
       </Dialog>

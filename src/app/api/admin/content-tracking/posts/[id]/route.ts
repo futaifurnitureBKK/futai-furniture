@@ -3,9 +3,10 @@ import { supabaseAdmin } from "@/lib/supabase/server";
 import { isAdminRequest } from "@/lib/admin-auth";
 import { logActivity } from "@/lib/activity-log";
 
-// Replaces a cell's photo list and/or status — image_urls lets the client
-// remove one photo (sends back the array with that one filtered out);
-// status toggles between "pending" (รอโพสต์) and "posted" (โพสต์แล้ว).
+// Replaces a cell's photo list, link, and/or status — image_urls lets the
+// client remove one photo (sends back the array with that one filtered
+// out); post_url sets or clears (pass null) the pasted post link; status
+// toggles between "pending" (รอโพสต์) and "posted" (โพสต์แล้ว).
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!(await isAdminRequest(req))) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -18,6 +19,12 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       return NextResponse.json({ error: "image_urls must be an array" }, { status: 400 });
     }
     update.image_urls = body.image_urls;
+  }
+  if (body.post_url !== undefined) {
+    if (body.post_url !== null && typeof body.post_url !== "string") {
+      return NextResponse.json({ error: "post_url must be a string or null" }, { status: 400 });
+    }
+    update.post_url = body.post_url;
   }
   if (body.status !== undefined) {
     if (body.status !== "pending" && body.status !== "posted") {

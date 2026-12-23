@@ -26,7 +26,7 @@ import { useLanguage } from "@/store/language";
 import { toast } from "sonner";
 import type { Category, Product } from "@/types";
 import type { ProductPageContent } from "@/lib/products";
-import { SizeBlueprint, parseSizeDims } from "@/components/storefront/SizeBlueprint";
+import { SizeBlueprint, parseSizeDims, mmToFeetInches } from "@/components/storefront/SizeBlueprint";
 
 function GalleryThumb({
   src,
@@ -385,28 +385,60 @@ export function ProductPageClient({
                 textSizes.length > 1 ? (
                   (() => {
                     const idx = activeSize < textSizes.length ? activeSize : 0;
+                    // When every size parses into a clean WxDxH, show roomier
+                    // two-line cards (width bold, full depth x height below)
+                    // instead of cramming the whole string into one small
+                    // chip — easier to scan at a glance.
+                    const parsedTextSizes = textSizes.map(parseSizeDims);
+                    const canShowSizeGrid = parsedTextSizes.every(
+                      (s): s is NonNullable<typeof s> => s !== null
+                    );
                     return (
                       <>
                         <p className="text-xs text-[#6B6B6B] mb-1">
                           {t("ขนาด", "Dimensions", "尺寸")}
                           <span className="text-[#1A1A1A] font-medium ml-1">: {textSizes[idx]}</span>
                         </p>
-                        <div className="flex flex-wrap gap-2 mt-1">
-                          {textSizes.map((size, i) => (
-                            <button
-                              key={i}
-                              type="button"
-                              onClick={() => setActiveSize(i)}
-                              className={`font-mono text-xs font-medium rounded px-2.5 py-1.5 border-2 transition-all ${
-                                idx === i
-                                  ? "border-[#C8102E] bg-white text-[#1A1A1A]"
-                                  : "border-transparent bg-white/60 text-[#6B6B6B] hover:border-[#C9A876]"
-                              }`}
-                            >
-                              {size}
-                            </button>
-                          ))}
-                        </div>
+                        {canShowSizeGrid ? (
+                          <div className="grid grid-cols-2 gap-2 mt-2">
+                            {parsedTextSizes.map((s, i) => (
+                              <button
+                                key={i}
+                                type="button"
+                                onClick={() => setActiveSize(i)}
+                                className={`p-3 rounded-xl border-2 text-left transition-all ${
+                                  idx === i
+                                    ? "border-[#C8102E] bg-white shadow-sm"
+                                    : "border-transparent bg-white/60 hover:border-[#C9A876]"
+                                }`}
+                              >
+                                <div className="text-sm font-semibold text-[#1A1A1A] font-mono">
+                                  {mmToFeetInches(s.widthMm)}
+                                </div>
+                                <div className="text-[11px] text-[#6B6B6B] font-mono mt-0.5">
+                                  {Math.round(s.widthMm / 10)} × {Math.round(s.depthMm / 10)} cm
+                                </div>
+                              </button>
+                            ))}
+                          </div>
+                        ) : (
+                          <div className="flex flex-wrap gap-2 mt-1">
+                            {textSizes.map((size, i) => (
+                              <button
+                                key={i}
+                                type="button"
+                                onClick={() => setActiveSize(i)}
+                                className={`font-mono text-xs font-medium rounded px-2.5 py-1.5 border-2 transition-all ${
+                                  idx === i
+                                    ? "border-[#C8102E] bg-white text-[#1A1A1A]"
+                                    : "border-transparent bg-white/60 text-[#6B6B6B] hover:border-[#C9A876]"
+                                }`}
+                              >
+                                {size}
+                              </button>
+                            ))}
+                          </div>
+                        )}
                       </>
                     );
                   })()

@@ -25,6 +25,19 @@ export function parseSizeDims(raw: string): BlueprintSize | null {
   };
 }
 
+// Formats a width like the reference design's size picker: "5'11"" —
+// feet-and-inches as the bold headline, cm as the subdued detail line.
+export function mmToFeetInches(mm: number): string {
+  const totalInches = mm / 25.4;
+  let feet = Math.floor(totalInches / 12);
+  let inches = Math.round(totalInches % 12);
+  if (inches === 12) {
+    feet += 1;
+    inches = 0;
+  }
+  return `${feet}'${inches}"`;
+}
+
 // Fixed-scale reference furniture, drawn at their real-world size (mm) so
 // they shrink/grow correctly relative to the desk as its size changes —
 // giving an at-a-glance sense of scale a bare number doesn't.

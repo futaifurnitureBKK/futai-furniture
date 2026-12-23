@@ -345,10 +345,19 @@ export function ProductPageClient({
                 (() => {
                   const dimensionsText =
                     activeSeat >= 0 && seatVariants[activeSeat].size ? seatVariants[activeSeat].size : product.dimensions;
-                  const sizes = dimensionsText
-                    .split("-")
-                    .map((s) => s.trim())
-                    .filter(Boolean);
+                  // Some products pack several widths into one dimensions
+                  // string as "2000/2200/2600/3000xD1800xH750 mm" — a shared
+                  // depth/height with "/" between the widths — instead of
+                  // full "-"-separated dimension strings. Expand that
+                  // shorthand into complete per-width strings before
+                  // splitting into chips, so it gets the same picker.
+                  const slashShorthand = dimensionsText.match(/^((?:[\d.]+\s*\/\s*)+[\d.]+)\s*(x.+)$/i);
+                  const sizes = slashShorthand
+                    ? slashShorthand[1].split("/").map((n) => `${n.trim()}${slashShorthand[2]}`)
+                    : dimensionsText
+                        .split("-")
+                        .map((s) => s.trim())
+                        .filter(Boolean);
                   if (sizes.length > 1) {
                     const idx = activeSize < sizes.length ? activeSize : 0;
                     return (

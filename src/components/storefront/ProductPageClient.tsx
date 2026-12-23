@@ -1,10 +1,22 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ShoppingCart, MapPin, Share2, User } from "lucide-react";
+import {
+  ShoppingCart,
+  MapPin,
+  Share2,
+  User,
+  ChevronLeft,
+  ChevronRight,
+  ZoomIn,
+  X,
+  Minus,
+  Plus,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { ProductCard } from "@/components/storefront/ProductCard";
 import { QuoteModal } from "@/components/storefront/QuoteModal";
 import { FadeIn } from "@/components/animations/FadeIn";
@@ -14,6 +26,28 @@ import { useLanguage } from "@/store/language";
 import { toast } from "sonner";
 import type { Product } from "@/types";
 
+function GalleryThumb({
+  src,
+  active,
+  onClick,
+}: {
+  src: string;
+  active: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`relative w-20 h-20 rounded-lg overflow-hidden shrink-0 border-2 transition-colors ${
+        active ? "border-[#C8102E]" : "border-transparent"
+      }`}
+    >
+      <Image src={src} alt="" fill sizes="80px" className="object-cover" />
+    </button>
+  );
+}
+
 export function ProductPageClient({ product, related }: { product: Product; related: Product[] }) {
   const { t, lang } = useLanguage();
   const { addItem } = useCart();
@@ -21,6 +55,10 @@ export function ProductPageClient({ product, related }: { product: Product; rela
   const [activeImg, setActiveImg] = useState(0);
   const [activeVariant, setActiveVariant] = useState(-1); // -1 = no color picked yet
   const [activeSeat, setActiveSeat] = useState(-1); // -1 = no seat count picked yet
+  const [qty, setQty] = useState(1);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [showStickyBar, setShowStickyBar] = useState(false);
+  const ctaRef = useRef<HTMLDivElement>(null);
   const colorVariants = product.color_variants ?? [];
   // Order as configured in the admin (reorderable there), not auto-sorted —
   // lets the admin control the button order shown to customers.
@@ -60,6 +98,24 @@ export function ProductPageClient({ product, related }: { product: Product; rela
     setActiveImg(i >= 0 ? i : 0);
   }
 
+  function prevImage() {
+    selectImage((activeImg - 1 + galleryImages.length) % galleryImages.length);
+  }
+
+  function nextImage() {
+    selectImage((activeImg + 1) % galleryImages.length);
+  }
+
+  useEffect(() => {
+    const el = ctaRef.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(([entry]) => setShowStickyBar(!entry.isIntersecting), {
+      threshold: 0,
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
   const stockLabel: Record<string, string> = {
     in_stock: t("มีสินค้า", "In Stock", "有货"),
     out_of_stock: t("สินค้าหมด", "Out of Stock", "缺货"),
@@ -78,8 +134,9 @@ export function ProductPageClient({ product, related }: { product: Product; rela
       ? { label_th: variant.label_th, label_en: variant.label_en, label_zh: variant.label_zh, hex: variant.hex }
       : undefined;
     const seats = activeSeat >= 0 ? seatVariants[activeSeat].seats : undefined;
-    addItem(product, 1, color, seats);
+    addItem(product, qty, color, seats);
     toast.success(t("เพิ่มลงตะกร้าแล้ว", "Added to cart", "已加入购物车"));
+    setQty(1);
   };
 
   const handleShare = async () => {
@@ -102,7 +159,7 @@ export function ProductPageClient({ product, related }: { product: Product; rela
   };
 
   return (
-    <div className="bg-[#FAF7F2] min-h-screen">
+    <div className="bg-[#FAF7F2] min-h-screen pb-24 lg:pb-0">
       {/* Breadcrumb */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 pb-4 text-xs text-[#6B6B6B]">
         <Link href="/" className="hover:text-[#C8102E]">{t("หน้าแรก", "Home", "首页")}</Link>
@@ -118,28 +175,37 @@ export function ProductPageClient({ product, related }: { product: Product; rela
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
           {/* Image gallery */}
           <FadeIn className="space-y-4">
-            <div className="relative aspect-square overflow-hidden rounded-xl bg-white">
-              <Image
-                src={galleryImages[activeImg] ?? galleryImages[0]}
-                alt={t(product.name_th, product.name_en, product.name_zh)}
-                fill
-                sizes="(max-width: 1024px) 100vw, 50vw"
-                className="object-contain p-4 transition-all duration-300"
-                priority
-              />
+            <div className="flex gap-4">
+              {galleryImages.length > 1 && (
+                <div className="hidden lg:flex flex-col gap-3 w-20 shrink-0 max-h-[520px] overflow-y-auto">
+                  {galleryImages.map((img, i) => (
+                    <GalleryThumb key={i} src={img} active={activeImg === i} onClick={() => selectImage(i)} />
+                  ))}
+                </div>
+              )}
+              <button
+                type="button"
+                onClick={() => setLightboxOpen(true)}
+                aria-label={t("ดูรูปขยาย", "View larger image", "查看大图")}
+                className="group relative flex-1 aspect-square overflow-hidden rounded-xl bg-white cursor-zoom-in"
+              >
+                <Image
+                  src={galleryImages[activeImg] ?? galleryImages[0]}
+                  alt={t(product.name_th, product.name_en, product.name_zh)}
+                  fill
+                  sizes="(max-width: 1024px) 100vw, 50vw"
+                  className="object-contain p-4 transition-all duration-300"
+                  priority
+                />
+                <span className="absolute bottom-3 right-3 w-9 h-9 rounded-full bg-white/90 shadow flex items-center justify-center text-[#6B6B6B] opacity-0 group-hover:opacity-100 transition-opacity">
+                  <ZoomIn size={16} />
+                </span>
+              </button>
             </div>
             {galleryImages.length > 1 && (
-              <div className="flex gap-3 overflow-x-auto pb-2">
+              <div className="flex lg:hidden gap-3 overflow-x-auto pb-2">
                 {galleryImages.map((img, i) => (
-                  <button
-                    key={i}
-                    onClick={() => selectImage(i)}
-                    className={`relative w-20 h-20 rounded-lg overflow-hidden shrink-0 border-2 transition-colors ${
-                      activeImg === i ? "border-[#C8102E]" : "border-transparent"
-                    }`}
-                  >
-                    <Image src={img} alt="" fill sizes="80px" className="object-cover" />
-                  </button>
+                  <GalleryThumb key={i} src={img} active={activeImg === i} onClick={() => selectImage(i)} />
                 ))}
               </div>
             )}
@@ -271,8 +337,33 @@ export function ProductPageClient({ product, related }: { product: Product; rela
               </div>
             )}
 
+            {/* Quantity — only applies to Add to Cart; the quote form
+                collects its own quantity separately. */}
+            <div className="mb-4">
+              <p className="text-xs text-[#6B6B6B] mb-2">{t("จำนวน", "Quantity", "数量")}</p>
+              <div className="inline-flex items-center border border-[#E8E5E0] rounded-lg">
+                <button
+                  type="button"
+                  onClick={() => setQty((q) => Math.max(1, q - 1))}
+                  aria-label={t("ลดจำนวน", "Decrease quantity", "减少数量")}
+                  className="w-9 h-9 flex items-center justify-center text-[#6B6B6B] hover:text-[#C8102E]"
+                >
+                  <Minus size={14} />
+                </button>
+                <span className="w-10 text-center text-sm font-medium text-[#1A1A1A]">{qty}</span>
+                <button
+                  type="button"
+                  onClick={() => setQty((q) => q + 1)}
+                  aria-label={t("เพิ่มจำนวน", "Increase quantity", "增加数量")}
+                  className="w-9 h-9 flex items-center justify-center text-[#6B6B6B] hover:text-[#C8102E]"
+                >
+                  <Plus size={14} />
+                </button>
+              </div>
+            </div>
+
             {/* Price / CTA — pricing is hidden storefront-wide (quote-only model) */}
-            <div className="space-y-3 mb-8">
+            <div ref={ctaRef} className="space-y-3 mb-8">
               <p className="text-[#6B6B6B] text-sm">
                 {t(
                   "สินค้านี้ยังไม่แสดงราคา กรุณาขอใบเสนอราคา",
@@ -367,6 +458,78 @@ export function ProductPageClient({ product, related }: { product: Product; rela
           </section>
         )}
       </div>
+
+      {/* Mobile sticky CTA bar — keeps "request quote" reachable once the
+          main buy box scrolls out of view */}
+      <div
+        className={`fixed bottom-0 inset-x-0 z-40 bg-white border-t border-[#E8E5E0] shadow-[0_-4px_12px_rgba(0,0,0,0.06)] px-4 py-3 flex items-center gap-3 transition-transform duration-200 lg:hidden ${
+          showStickyBar ? "translate-y-0" : "translate-y-full"
+        }`}
+      >
+        <div className="relative w-11 h-11 rounded-lg overflow-hidden bg-[#F5F2EC] shrink-0">
+          <Image src={galleryImages[0]} alt="" fill sizes="44px" className="object-contain p-1" />
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="text-xs font-mono text-[#6B6B6B] truncate">{product.sku}</p>
+          <p className="text-sm font-medium text-[#1A1A1A] truncate">
+            {t(product.name_th, product.name_en, product.name_zh)}
+          </p>
+        </div>
+        <Button
+          onClick={() => setQuoteOpen(true)}
+          className="h-10 px-4 bg-[#C8102E] hover:bg-[#a30d25] text-white text-sm shrink-0"
+        >
+          {t("ขอใบเสนอราคา", "Request Quote", "索取报价")}
+        </Button>
+      </div>
+
+      {/* Image lightbox */}
+      <Dialog open={lightboxOpen} onOpenChange={setLightboxOpen}>
+        <DialogContent
+          showCloseButton={false}
+          className="max-w-[94vw] sm:max-w-[80vw] w-auto bg-transparent p-0 ring-0 shadow-none"
+        >
+          <div className="relative mx-auto w-[90vw] max-w-3xl">
+            <button
+              type="button"
+              onClick={() => setLightboxOpen(false)}
+              aria-label={t("ปิด", "Close", "关闭")}
+              className="absolute -top-3 -right-3 z-10 w-9 h-9 rounded-full bg-white shadow-md flex items-center justify-center text-[#1A1A1A] hover:text-[#C8102E]"
+            >
+              <X size={18} />
+            </button>
+            <div className="relative aspect-square bg-white rounded-xl overflow-hidden">
+              <Image
+                src={galleryImages[activeImg] ?? galleryImages[0]}
+                alt={t(product.name_th, product.name_en, product.name_zh)}
+                fill
+                sizes="90vw"
+                className="object-contain p-6"
+              />
+            </div>
+            {galleryImages.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  onClick={prevImage}
+                  aria-label={t("รูปก่อนหน้า", "Previous image", "上一张")}
+                  className="absolute left-2 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/90 shadow flex items-center justify-center text-[#1A1A1A] hover:text-[#C8102E]"
+                >
+                  <ChevronLeft size={20} />
+                </button>
+                <button
+                  type="button"
+                  onClick={nextImage}
+                  aria-label={t("รูปถัดไป", "Next image", "下一张")}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/90 shadow flex items-center justify-center text-[#1A1A1A] hover:text-[#C8102E]"
+                >
+                  <ChevronRight size={20} />
+                </button>
+              </>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <QuoteModal
         product={product}

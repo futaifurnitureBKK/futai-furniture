@@ -2,13 +2,51 @@
 import { useState, FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ArrowUp, ArrowDown } from "lucide-react";
+import { ArrowUp, ArrowDown, PackageSearch, ChevronDown, ChevronUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ImageUploader } from "@/components/admin/ImageUploader";
 import { RichTextEditor } from "@/components/admin/RichTextEditor";
 import { CATEGORIES } from "@/data/mock";
 import type { Product, StockStatus } from "@/types";
+
+// Stock's category keys don't match the storefront's category slugs 1:1 —
+// only map the ones that clearly correspond; anything else is left for
+// whoever is filling in the form to pick by hand.
+const STOCK_CATEGORY_TO_SLUG: Record<string, string> = {
+  "boss-desk": "executive-desk",
+  "meeting-table": "conference-table",
+  "task-desk": "office-desk",
+  "workstation": "workstation",
+  "office-chair": "office-chair",
+  "office-sofa": "sofa",
+  "tea-table": "tea-table",
+  "apartment": "apartment",
+  "lounge-chair": "lounge-chair",
+  "dining": "dining-table",
+  "bedroom": "bed-mattress",
+  "shelf": "shelf",
+};
+
+function escapeHtml(s: string) {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+interface StockVariantPick {
+  size_text: string;
+  price: number | null;
+  available: number;
+  archived: boolean;
+}
+
+interface StockProductPick {
+  code: string;
+  category: string;
+  description: string | null;
+  image_url: string | null;
+  image_urls: string[] | null;
+  stock_variants: StockVariantPick[];
+}
 
 const STOCK_OPTIONS: { value: StockStatus; label: string }[] = [
   { value: "in_stock", label: "มีสินค้า" },
@@ -75,9 +113,72 @@ export function ProductForm({
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState("");
 
+  // "ดึงข้อมูลจาก Stock" — only offered in "new" mode. Lets whoever is adding
+  // a storefront product start from a Stock item's code/photos/size instead
+  // of retyping them; the Thai name still has to be written/reviewed by hand
+  // (Stock has no per-language names), and everything pulled in stays
+  // editable before saving. `stockPulls` forces RichTextEditor to remount —
+  // it only applies `value` as TipTap's initial content, so just setting
+  // description_th state wouldn't otherwise update the visible editor.
+  const [stockPickerOpen, setStockPickerOpen] = useState(false);
+  const [stockLoading, setStockLoading] = useState(false);
+  const [stockList, setStockList] = useState<StockProductPick[] | null>(null);
+  const [stockQuery, setStockQuery] = useState("");
+  const [stockPulls, setStockPulls] = useState(0);
+
   function set<K extends keyof ProductFormValues>(key: K, value: ProductFormValues[K]) {
     setValues((v) => ({ ...v, [key]: value }));
   }
+
+  async function toggleStockPicker() {
+    const next = !stockPickerOpen;
+    setStockPickerOpen(next);
+    if (next && stockList === null) {
+      setStockLoading(true);
+      try {
+        const res = await fetch("/api/admin/stock?archived=false");
+        const data = await res.json();
+        setStockList(res.ok ? (data.products as StockProductPick[]) : []);
+      } catch {
+        setStockList([]);
+      } finally {
+        setStockLoading(false);
+      }
+    }
+  }
+
+  function applyStockProduct(p: StockProductPick) {
+    const activeVariants = p.stock_variants.filter((v) => !v.archived);
+    const sized = activeVariants.find((v) => v.size_text);
+    const priced = activeVariants.find((v) => v.price != null);
+    const anyAvailable = activeVariants.some((v) => v.available > 0);
+    const images = Array.from(
+      new Set([p.image_url, ...(p.image_urls ?? [])].filter((u): u is string => !!u))
+    );
+    const mappedSlug = STOCK_CATEGORY_TO_SLUG[p.category];
+
+    setValues((v) => ({
+      ...v,
+      sku: p.code,
+      name_th: p.description?.trim() ?? v.name_th,
+      category_slug: mappedSlug ?? v.category_slug,
+      description_th: p.description ? `<p>${escapeHtml(p.description)}</p>` : v.description_th,
+      dimensions: sized?.size_text ?? v.dimensions,
+      price: priced?.price != null ? String(priced.price) : v.price,
+      stock_status: anyAvailable ? "in_stock" : "on_order",
+      images: images.length ? images : v.images,
+    }));
+    setStockPulls((n) => n + 1);
+    setStockPickerOpen(false);
+    setStockQuery("");
+    toast.success(`ดึงข้อมูล ${p.code} มาจาก Stock แล้ว — ตรวจสอบและกรอกชื่อสินค้าก่อนบันทึก`);
+  }
+
+  const filteredStockList = (stockList ?? []).filter((p) => {
+    const q = stockQuery.trim().toLowerCase();
+    if (!q) return true;
+    return p.code.toLowerCase().includes(q) || (p.description ?? "").toLowerCase().includes(q);
+  });
 
   function addColorVariant() {
     set("colorVariants", [...values.colorVariants, { label_th: "", hex: "#C8102E", images: [] }]);
@@ -190,6 +291,63 @@ export function ProductForm({
 
   return (
     <form onSubmit={handleSubmit} className="max-w-3xl space-y-6">
+      {mode === "new" && (
+        <div className="rounded-lg border border-[#E8E5E0] bg-[#FAF7F2] overflow-hidden">
+          <button
+            type="button"
+            onClick={toggleStockPicker}
+            className="w-full flex items-center justify-between px-4 py-3 text-sm font-medium text-[#1A1A1A]"
+          >
+            <span className="flex items-center gap-2">
+              <PackageSearch size={16} />
+              ดึงข้อมูลจาก Stock
+            </span>
+            {stockPickerOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+          </button>
+          {stockPickerOpen && (
+            <div className="px-4 pb-4 space-y-3">
+              <p className="text-xs text-[#9B9B9B]">
+                เลือกสินค้าจาก Stock เพื่อดึงรหัส รูป ขนาด และราคามาใส่ให้ — ชื่อสินค้า (ไทย) ยังต้องกรอก/ตรวจสอบเองก่อนบันทึก
+              </p>
+              <Input
+                value={stockQuery}
+                onChange={(e) => setStockQuery(e.target.value)}
+                placeholder="ค้นหารหัสสินค้า หรือคำอธิบาย..."
+              />
+              {stockLoading ? (
+                <p className="text-xs text-[#9B9B9B] py-2">กำลังโหลด...</p>
+              ) : (
+                <div className="max-h-64 overflow-y-auto rounded-md border border-[#E8E5E0] bg-white divide-y divide-[#E8E5E0]">
+                  {filteredStockList.length === 0 ? (
+                    <p className="text-xs text-[#9B9B9B] p-3">ไม่พบสินค้า</p>
+                  ) : (
+                    filteredStockList.slice(0, 50).map((p) => (
+                      <button
+                        key={p.code}
+                        type="button"
+                        onClick={() => applyStockProduct(p)}
+                        className="w-full flex items-center gap-3 px-3 py-2 text-left hover:bg-[#FAF7F2] transition-colors"
+                      >
+                        {p.image_url ? (
+                          // eslint-disable-next-line @next/next/no-img-element -- quick picker thumbnail, not worth next/image's config here
+                          <img src={p.image_url} alt={p.code} className="w-10 h-10 object-contain shrink-0 bg-[#F5F5F5] rounded" />
+                        ) : (
+                          <div className="w-10 h-10 shrink-0 bg-[#F5F5F5] rounded" />
+                        )}
+                        <span className="min-w-0">
+                          <span className="block text-sm font-mono font-medium text-[#1A1A1A]">{p.code}</span>
+                          <span className="block text-xs text-[#9B9B9B] truncate">{p.description}</span>
+                        </span>
+                      </button>
+                    ))
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
           <label className="block text-sm font-medium text-[#1A1A1A] mb-1.5">SKU</label>
@@ -244,6 +402,7 @@ export function ProductForm({
         <div className="sm:col-span-2">
           <label className="block text-sm font-medium text-[#1A1A1A] mb-1.5">รายละเอียด (ไทย)</label>
           <RichTextEditor
+            key={stockPulls}
             value={values.description_th}
             onChange={(html) => set("description_th", html)}
             placeholder="รายละเอียดสินค้า..."

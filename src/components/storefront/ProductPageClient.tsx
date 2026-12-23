@@ -89,7 +89,8 @@ export function ProductPageClient({
   const [activeVariant, setActiveVariant] = useState(-1); // -1 = no color picked yet
   const [activeSeat, setActiveSeat] = useState(-1); // -1 = no seat count picked yet
   const [activeOrientation, setActiveOrientation] = useState(0); // which orientation (e.g. left/right return) is shown
-  const [activeSize, setActiveSize] = useState(0); // which of several listed sizes is highlighted
+  const [activeSizeVariant, setActiveSizeVariant] = useState(0); // which photographed size variant is shown
+  const [activeSize, setActiveSize] = useState(0); // which of several listed sizes is highlighted (no-photo fallback)
   const [qty, setQty] = useState(1);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [showStickyBar, setShowStickyBar] = useState(false);
@@ -101,17 +102,23 @@ export function ProductPageClient({
   // Non-color, non-seat photo variants (e.g. an L-shaped desk's left-return
   // vs. right-return photos) — same idea as color/seat, just a plain label.
   const orientationVariants = product.orientation_variants ?? [];
+  // Photographed size/width options (e.g. a desk sold in several widths,
+  // each with its own photo) — distinct from the plain-text size chips
+  // below, which are a no-photo fallback for products without these.
+  const sizeVariants = product.size_variants ?? [];
 
   // One combined strip: cover photo first, then every color's photos, then
-  // every seat count's photos, then every orientation's photos — all always
-  // visible, regardless of which variant is currently picked. Each entry
-  // remembers which color/seat/orientation (if any) it belongs to, so
-  // picking a thumbnail also syncs the matching selector, and vice versa.
+  // every seat count's photos, then every orientation's photos, then every
+  // size variant's photos — all always visible, regardless of which variant
+  // is currently picked. Each entry remembers which color/seat/orientation/
+  // size (if any) it belongs to, so picking a thumbnail also syncs the
+  // matching selector, and vice versa.
   const galleryEntries = [
-    ...product.images.map((src) => ({ src, variantIndex: -1, seatIndex: -1, orientationIndex: -1 })),
-    ...colorVariants.flatMap((v, vi) => v.images.map((src) => ({ src, variantIndex: vi, seatIndex: -1, orientationIndex: -1 }))),
-    ...seatVariants.flatMap((v, si) => v.images.map((src) => ({ src, variantIndex: -1, seatIndex: si, orientationIndex: -1 }))),
-    ...orientationVariants.flatMap((v, oi) => v.images.map((src) => ({ src, variantIndex: -1, seatIndex: -1, orientationIndex: oi }))),
+    ...product.images.map((src) => ({ src, variantIndex: -1, seatIndex: -1, orientationIndex: -1, sizeIndex: -1 })),
+    ...colorVariants.flatMap((v, vi) => v.images.map((src) => ({ src, variantIndex: vi, seatIndex: -1, orientationIndex: -1, sizeIndex: -1 }))),
+    ...seatVariants.flatMap((v, si) => v.images.map((src) => ({ src, variantIndex: -1, seatIndex: si, orientationIndex: -1, sizeIndex: -1 }))),
+    ...orientationVariants.flatMap((v, oi) => v.images.map((src) => ({ src, variantIndex: -1, seatIndex: -1, orientationIndex: oi, sizeIndex: -1 }))),
+    ...sizeVariants.flatMap((v, zi) => v.images.map((src) => ({ src, variantIndex: -1, seatIndex: -1, orientationIndex: -1, sizeIndex: zi }))),
   ];
   const galleryImages = galleryEntries.map((e) => e.src);
 
@@ -119,7 +126,12 @@ export function ProductPageClient({
     setActiveImg(i);
     setActiveVariant(galleryEntries[i].variantIndex);
     setActiveSeat(galleryEntries[i].seatIndex);
-    setActiveOrientation(galleryEntries[i].orientationIndex);
+    // Orientation and size variants default to a pre-selected index (0),
+    // not "unselected" (-1) like color/seat — so clicking a thumbnail that
+    // belongs to neither (e.g. the base cover photo) should leave whichever
+    // orientation/size was already picked alone, rather than blanking it.
+    if (galleryEntries[i].orientationIndex >= 0) setActiveOrientation(galleryEntries[i].orientationIndex);
+    if (galleryEntries[i].sizeIndex >= 0) setActiveSizeVariant(galleryEntries[i].sizeIndex);
   }
 
   function selectVariant(idx: number) {
@@ -141,6 +153,12 @@ export function ProductPageClient({
   function selectOrientation(idx: number) {
     const i = galleryEntries.findIndex((e) => e.orientationIndex === idx);
     setActiveOrientation(idx);
+    setActiveImg(i >= 0 ? i : 0);
+  }
+
+  function selectSizeVariant(idx: number) {
+    const i = galleryEntries.findIndex((e) => e.sizeIndex === idx);
+    setActiveSizeVariant(idx);
     setActiveImg(i >= 0 ? i : 0);
   }
 
@@ -291,54 +309,81 @@ export function ProductPageClient({
               </p>
             )}
 
-            {/* Dimensions — swaps to the selected seat variant's size, since
-                seat count changes the physical dimensions of the desk.
-                Some products list several manufactured sizes in one string
-                separated by "-" (e.g. multiple conference table lengths) —
-                rendered as a selectable size picker (like the color/seat
-                pickers below) instead of a run-on line of read-only chips. */}
+            {/* Dimensions — three tiers, most specific first:
+                1) photographed size variants: own photos, picking one swaps
+                   the gallery image exactly like color/seat/orientation do.
+                2) no photos, but the selected seat variant's size (seat
+                   count changes the desk's physical dimensions).
+                3) a plain dimensions string, split into highlighted (but
+                   photo-less) chips when it lists several sizes separated
+                   by "-" (e.g. multiple conference table lengths). */}
             <div className="bg-[#E8E5E0] rounded-lg px-4 py-3 mb-6">
-              {(() => {
-                const dimensionsText =
-                  activeSeat >= 0 && seatVariants[activeSeat].size ? seatVariants[activeSeat].size : product.dimensions;
-                const sizes = dimensionsText
-                  .split("-")
-                  .map((s) => s.trim())
-                  .filter(Boolean);
-                if (sizes.length > 1) {
-                  const idx = activeSize < sizes.length ? activeSize : 0;
+              {sizeVariants.length > 0 ? (
+                <>
+                  <p className="text-xs text-[#6B6B6B] mb-1">
+                    {t("ขนาด", "Dimensions", "尺寸")}
+                    <span className="text-[#1A1A1A] font-medium ml-1">: {sizeVariants[activeSizeVariant]?.size}</span>
+                  </p>
+                  <div className="flex flex-wrap gap-2 mt-1">
+                    {sizeVariants.map((v, i) => (
+                      <button
+                        key={i}
+                        type="button"
+                        onClick={() => selectSizeVariant(i)}
+                        className={`font-mono text-xs font-medium rounded px-2.5 py-1.5 border-2 transition-all ${
+                          activeSizeVariant === i
+                            ? "border-[#C8102E] bg-white text-[#1A1A1A]"
+                            : "border-transparent bg-white/60 text-[#6B6B6B] hover:border-[#C9A876]"
+                        }`}
+                      >
+                        {v.size}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                (() => {
+                  const dimensionsText =
+                    activeSeat >= 0 && seatVariants[activeSeat].size ? seatVariants[activeSeat].size : product.dimensions;
+                  const sizes = dimensionsText
+                    .split("-")
+                    .map((s) => s.trim())
+                    .filter(Boolean);
+                  if (sizes.length > 1) {
+                    const idx = activeSize < sizes.length ? activeSize : 0;
+                    return (
+                      <>
+                        <p className="text-xs text-[#6B6B6B] mb-1">
+                          {t("ขนาด", "Dimensions", "尺寸")}
+                          <span className="text-[#1A1A1A] font-medium ml-1">: {sizes[idx]}</span>
+                        </p>
+                        <div className="flex flex-wrap gap-2 mt-1">
+                          {sizes.map((size, i) => (
+                            <button
+                              key={i}
+                              type="button"
+                              onClick={() => setActiveSize(i)}
+                              className={`font-mono text-xs font-medium rounded px-2.5 py-1.5 border-2 transition-all ${
+                                idx === i
+                                  ? "border-[#C8102E] bg-white text-[#1A1A1A]"
+                                  : "border-transparent bg-white/60 text-[#6B6B6B] hover:border-[#C9A876]"
+                              }`}
+                            >
+                              {size}
+                            </button>
+                          ))}
+                        </div>
+                      </>
+                    );
+                  }
                   return (
                     <>
-                      <p className="text-xs text-[#6B6B6B] mb-1">
-                        {t("ขนาด", "Dimensions", "尺寸")}
-                        <span className="text-[#1A1A1A] font-medium ml-1">: {sizes[idx]}</span>
-                      </p>
-                      <div className="flex flex-wrap gap-2 mt-1">
-                        {sizes.map((size, i) => (
-                          <button
-                            key={i}
-                            type="button"
-                            onClick={() => setActiveSize(i)}
-                            className={`font-mono text-xs font-medium rounded px-2.5 py-1.5 border-2 transition-all ${
-                              idx === i
-                                ? "border-[#C8102E] bg-white text-[#1A1A1A]"
-                                : "border-transparent bg-white/60 text-[#6B6B6B] hover:border-[#C9A876]"
-                            }`}
-                          >
-                            {size}
-                          </button>
-                        ))}
-                      </div>
+                      <p className="text-xs text-[#6B6B6B] mb-1">{t("ขนาด", "Dimensions", "尺寸")}</p>
+                      <p className="font-mono text-[#1A1A1A] font-medium">{dimensionsText}</p>
                     </>
                   );
-                }
-                return (
-                  <>
-                    <p className="text-xs text-[#6B6B6B] mb-1">{t("ขนาด", "Dimensions", "尺寸")}</p>
-                    <p className="font-mono text-[#1A1A1A] font-medium">{dimensionsText}</p>
-                  </>
-                );
-              })()}
+                })()
+              )}
             </div>
 
             {/* Color variants */}

@@ -71,6 +71,11 @@ interface OrientationVariantInput {
   images: string[];
 }
 
+interface SizeVariantInput {
+  size: string;
+  images: string[];
+}
+
 export interface ProductFormValues {
   sku: string;
   name_th: string;
@@ -84,6 +89,7 @@ export interface ProductFormValues {
   colorVariants: ColorVariantInput[];
   seatVariants: SeatVariantInput[];
   orientationVariants: OrientationVariantInput[];
+  sizeVariants: SizeVariantInput[];
   is_featured: boolean;
   is_active: boolean;
 }
@@ -102,6 +108,7 @@ function toFormValues(p?: Product): ProductFormValues {
     colorVariants: p?.color_variants?.map((v) => ({ label_th: v.label_th, hex: v.hex, images: v.images })) ?? [],
     seatVariants: p?.seat_variants?.map((v) => ({ seats: String(v.seats), size: v.size ?? "", images: v.images })) ?? [],
     orientationVariants: p?.orientation_variants?.map((v) => ({ label_th: v.label_th, images: v.images })) ?? [],
+    sizeVariants: p?.size_variants?.map((v) => ({ size: v.size, images: v.images })) ?? [],
     is_featured: p?.is_featured ?? false,
     is_active: p?.is_active ?? true,
   };
@@ -249,6 +256,32 @@ export function ProductForm({
     );
   }
 
+  function addSizeVariant() {
+    set("sizeVariants", [...values.sizeVariants, { size: "", images: [] }]);
+  }
+
+  function updateSizeVariant(idx: number, patch: Partial<SizeVariantInput>) {
+    set(
+      "sizeVariants",
+      values.sizeVariants.map((v, i) => (i === idx ? { ...v, ...patch } : v))
+    );
+  }
+
+  function removeSizeVariant(idx: number) {
+    set(
+      "sizeVariants",
+      values.sizeVariants.filter((_, i) => i !== idx)
+    );
+  }
+
+  function moveSizeVariant(idx: number, direction: -1 | 1) {
+    const target = idx + direction;
+    if (target < 0 || target >= values.sizeVariants.length) return;
+    const next = [...values.sizeVariants];
+    [next[idx], next[target]] = [next[target], next[idx]];
+    set("sizeVariants", next);
+  }
+
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setSaving(true);
@@ -276,6 +309,9 @@ export function ProductForm({
       orientation_variants: values.orientationVariants
         .filter((v) => v.label_th.trim())
         .map((v) => ({ label_th: v.label_th.trim(), images: v.images })),
+      size_variants: values.sizeVariants
+        .filter((v) => v.size.trim())
+        .map((v) => ({ size: v.size.trim(), images: v.images })),
       is_featured: values.is_featured,
       is_active: values.is_active,
     };
@@ -607,6 +643,71 @@ export function ProductForm({
             </div>
           )}
           <p className="text-xs text-[#9B9B9B] mt-1">ระบบจะแปลชื่อเป็นอังกฤษและจีนให้อัตโนมัติตอนบันทึก</p>
+        </div>
+
+        <div className="sm:col-span-2">
+          <div className="flex items-center justify-between mb-1.5">
+            <label className="block text-sm font-medium text-[#1A1A1A]">ตัวเลือกขนาด พร้อมรูปแยกตามขนาด (ถ้ามี)</label>
+            <Button type="button" variant="outline" size="sm" onClick={addSizeVariant}>
+              + เพิ่มขนาด
+            </Button>
+          </div>
+          {values.sizeVariants.length === 0 ? (
+            <p className="text-xs text-[#9B9B9B]">
+              ยังไม่มีตัวเลือกขนาดแบบมีรูป — ถ้าสินค้ามีหลายขนาดแต่ไม่มีรูปแยก ให้พิมพ์ทุกขนาดคั่นด้วย &quot;-&quot; ในช่อง &quot;ขนาด&quot; ด้านบนแทน
+            </p>
+          ) : (
+            <div className="space-y-4">
+              {values.sizeVariants.map((v, i) => (
+                <div key={i} className="rounded-lg border border-[#E8E5E0] p-3 space-y-3">
+                  <ImageUploader
+                    images={v.images}
+                    onChange={(images) => updateSizeVariant(i, { images })}
+                  />
+                  <div className="flex items-center gap-3">
+                    <div className="flex flex-col gap-0.5 shrink-0">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon-sm"
+                        onClick={() => moveSizeVariant(i, -1)}
+                        disabled={i === 0}
+                        aria-label="เลื่อนขึ้น"
+                      >
+                        <ArrowUp size={12} />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon-sm"
+                        onClick={() => moveSizeVariant(i, 1)}
+                        disabled={i === values.sizeVariants.length - 1}
+                        aria-label="เลื่อนลง"
+                      >
+                        <ArrowDown size={12} />
+                      </Button>
+                    </div>
+                    <Input
+                      value={v.size}
+                      onChange={(e) => updateSizeVariant(i, { size: e.target.value })}
+                      placeholder="ขนาด เช่น 180x80x75 cm"
+                      className="flex-1"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => removeSizeVariant(i)}
+                      className="shrink-0 text-[#C8102E] border-[#C8102E]/30 hover:bg-[#C8102E]/5"
+                    >
+                      ลบขนาดนี้
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+          <p className="text-xs text-[#9B9B9B] mt-1">หน้าเว็บจะแสดงเป็นปุ่มให้ลูกค้าเลือกขนาด แล้วสลับรูปตามขนาดที่เลือก (เรียงจากบนลงล่างตามลำดับที่จัดไว้)</p>
         </div>
 
         <div className="sm:col-span-2">

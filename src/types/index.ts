@@ -165,6 +165,11 @@ export interface OrientationVariant {
   images: string[];
 }
 
+export interface SizeVariant {
+  size: string;
+  images: string[];
+}
+
 export interface Product {
   id: string;
   sku: string;
@@ -184,6 +189,7 @@ export interface Product {
   color_variants?: ColorVariant[];
   seat_variants?: SeatVariant[];
   orientation_variants?: OrientationVariant[];
+  size_variants?: SizeVariant[];
   is_featured: boolean;
   is_active: boolean;
   view_count: number;

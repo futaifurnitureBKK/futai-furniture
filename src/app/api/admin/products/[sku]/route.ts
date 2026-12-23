@@ -110,6 +110,10 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ sk
       images: v.images,
     }));
   }
+  if ("size_variants" in body) {
+    const sizeVariantsIn: { size: string; images: string[] }[] = Array.isArray(body.size_variants) ? body.size_variants : [];
+    update.size_variants = sizeVariantsIn.filter((v) => v.size?.trim());
+  }
 
   const { data, error } = await db.from("products").update(update).eq("sku", sku).select().single();
 

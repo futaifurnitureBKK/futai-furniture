@@ -28,6 +28,8 @@ export async function POST(req: NextRequest) {
   const seatVariantsIn: { seats: number; size: string; images: string[] }[] = Array.isArray(body.seat_variants) ? body.seat_variants : [];
   const seat_variants = seatVariantsIn.filter((v) => Number.isFinite(v.seats) && v.seats > 0);
   const orientationVariantsIn: { label_th: string; images: string[] }[] = Array.isArray(body.orientation_variants) ? body.orientation_variants : [];
+  const sizeVariantsIn: { size: string; images: string[] }[] = Array.isArray(body.size_variants) ? body.size_variants : [];
+  const size_variants = sizeVariantsIn.filter((v) => v.size?.trim());
 
   // The translation API (MyMemory) occasionally times out or rate-limits —
   // that shouldn't block saving the product. Fall back to the Thai text
@@ -88,6 +90,7 @@ export async function POST(req: NextRequest) {
       color_variants,
       seat_variants,
       orientation_variants,
+      size_variants,
       is_featured: body.is_featured ?? false,
       is_active: body.is_active ?? true,
     })

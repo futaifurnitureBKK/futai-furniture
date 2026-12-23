@@ -4,6 +4,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Separator } from "@/components/ui/separator";
+import { ProductPageContentSettings } from "@/components/admin/ProductPageContentSettings";
 import { useLanguage } from "@/store/language";
 
 export default function SettingsPage() {
@@ -80,6 +81,8 @@ export default function SettingsPage() {
         </div>
         <Button className="bg-[#C8102E] hover:bg-[#a30d25] text-white">{t("บันทึก", "Save", "保存")}</Button>
       </section>
+
+      <ProductPageContentSettings />
     </div>
   );
 }

@@ -25,6 +25,7 @@ import { useCart } from "@/store/cart";
 import { useLanguage } from "@/store/language";
 import { toast } from "sonner";
 import type { Category, Product } from "@/types";
+import type { ProductPageContent } from "@/lib/products";
 
 function GalleryThumb({
   src,
@@ -77,10 +78,12 @@ export function ProductPageClient({
   product,
   related,
   category,
+  pageContent,
 }: {
   product: Product;
   related: Product[];
   category?: Category | null;
+  pageContent: ProductPageContent;
 }) {
   const { t, lang } = useLanguage();
   const { addItem } = useCart();
@@ -596,20 +599,12 @@ export function ProductPageClient({
             )}
             <InfoAccordionItem title={t("การจัดส่งและติดตั้ง", "Shipping & Installation", "配送与安装")}>
               <p>
-                {t(
-                  "จัดส่งฟรีทั่วประเทศจากคลังสินค้าในไทย พร้อมบริการติดตั้งโดยทีมงานมืออาชีพ ไม่มีค่าใช้จ่ายเพิ่มเติม",
-                  "Free nationwide delivery from our Thailand warehouse, with professional installation included at no extra charge.",
-                  "从泰国仓库免费全国配送，并由专业团队提供免费安装服务。"
-                )}
+                {t(pageContent.shipping_th, pageContent.shipping_en, pageContent.shipping_zh)}
               </p>
             </InfoAccordionItem>
             <InfoAccordionItem title={t("การรับประกัน", "Warranty", "保修")}>
               <p className="mb-2">
-                {t(
-                  "รับประกันโครงสร้างและกลไก 2 ปี (วัสดุสิ้นเปลือง เช่น หนัง/ผ้าบุ 1 ปี) นับจากวันที่ส่งมอบสินค้า ครอบคลุมข้อบกพร่องจากการผลิต",
-                  "2-year warranty on structure and mechanisms (1 year for wear items like upholstery) from delivery, covering manufacturing defects.",
-                  "自交货之日起，结构及机械部件保修2年（易损件如面料保修1年），涵盖生产缺陷。"
-                )}
+                {t(pageContent.warranty_th, pageContent.warranty_en, pageContent.warranty_zh)}
               </p>
               <Link href="/warranty" className="text-[#C8102E] hover:underline text-xs font-medium">
                 {t("ดูเงื่อนไขทั้งหมด →", "See full terms →", "查看完整条款 →")}
@@ -617,11 +612,7 @@ export function ProductPageClient({
             </InfoAccordionItem>
             <InfoAccordionItem title={t("การคืนสินค้า", "Returns", "退换货")}>
               <p className="mb-2">
-                {t(
-                  "แจ้งปัญหาภายใน 7 วันหลังได้รับสินค้า พร้อมรูปถ่าย/วิดีโอ ทีมงานจะซ่อมหรือเปลี่ยนให้โดยไม่มีค่าใช้จ่าย หากเป็นข้อบกพร่องจากการผลิต",
-                  "Report any issue within 7 days of delivery with photos/video. We'll repair or replace at no cost if it's a manufacturing defect.",
-                  "收货后7天内提供照片/视频报告问题，如确认为生产缺陷，我们将免费维修或更换。"
-                )}
+                {t(pageContent.returns_th, pageContent.returns_en, pageContent.returns_zh)}
               </p>
               <Link href="/warranty" className="text-[#C8102E] hover:underline text-xs font-medium">
                 {t("ดูเงื่อนไขทั้งหมด →", "See full terms →", "查看完整条款 →")}

@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { ProductPageClient } from "@/components/storefront/ProductPageClient";
-import { getProductBySku, getProductsByCategory, getCategoryBySlug } from "@/lib/products";
+import { getProductBySku, getProductsByCategory, getCategoryBySlug, getProductPageContent } from "@/lib/products";
 import { SITE_URL } from "@/lib/site";
 
 interface PageProps {
@@ -37,11 +37,12 @@ export default async function ProductPage({ params }: PageProps) {
   const product = await getProductBySku(sku);
   if (!product || !product.is_active) notFound();
 
-  const [related, category] = await Promise.all([
+  const [related, category, pageContent] = await Promise.all([
     getProductsByCategory(product.category_slug).then((products) =>
       products.filter((p) => p.sku !== sku).slice(0, 4)
     ),
     getCategoryBySlug(product.category_slug),
+    getProductPageContent(),
   ]);
 
   const breadcrumbJsonLd = {
@@ -99,7 +100,7 @@ export default async function ProductPage({ params }: PageProps) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
       />
-      <ProductPageClient product={product} related={related} category={category} />
+      <ProductPageClient product={product} related={related} category={category} pageContent={pageContent} />
     </>
   );
 }

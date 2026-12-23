@@ -95,6 +95,7 @@ export function ProductPageClient({
   const [activeOrientation, setActiveOrientation] = useState(0); // which orientation (e.g. left/right return) is shown
   const [activeSizeVariant, setActiveSizeVariant] = useState(0); // which photographed size variant is shown
   const [activeSize, setActiveSize] = useState(0); // which of several listed sizes is highlighted (no-photo fallback)
+  const [galleryMode, setGalleryMode] = useState<"photo" | "blueprint">("photo"); // swaps the main image for the size blueprint diagram
   const [qty, setQty] = useState(1);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [showStickyBar, setShowStickyBar] = useState(false);
@@ -281,42 +282,85 @@ export function ProductPageClient({
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
           {/* Image gallery */}
           <FadeIn className="space-y-4">
-            <div className="flex gap-4">
-              {galleryImages.length > 1 && (
-                <div
-                  className="hidden lg:flex flex-col gap-3 w-20 shrink-0 max-h-[520px] overflow-y-auto"
-                  style={{ scrollbarWidth: "none" }}
+            {showSizeBlueprint && (
+              <div className="inline-flex p-0.5 rounded-full bg-[#E8E5E0]">
+                <button
+                  type="button"
+                  onClick={() => setGalleryMode("photo")}
+                  className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-colors ${
+                    galleryMode === "photo" ? "bg-[#1A1A1A] text-white" : "text-[#6B6B6B] hover:text-[#1A1A1A]"
+                  }`}
                 >
-                  {galleryImages.map((img, i) => (
-                    <GalleryThumb key={i} src={img} active={activeImg === i} onClick={() => selectImage(i)} />
-                  ))}
-                </div>
-              )}
-              <button
-                type="button"
-                onClick={() => setLightboxOpen(true)}
-                aria-label={t("ดูรูปขยาย", "View larger image", "查看大图")}
-                className="group relative flex-1 aspect-square overflow-hidden rounded-xl bg-white cursor-zoom-in"
-              >
-                <Image
-                  src={galleryImages[activeImg] ?? galleryImages[0]}
-                  alt={t(product.name_th, product.name_en, product.name_zh)}
-                  fill
-                  sizes="(max-width: 1024px) 100vw, 50vw"
-                  className="object-contain p-4 transition-all duration-300"
-                  priority
-                />
-                <span className="absolute bottom-3 right-3 w-9 h-9 rounded-full bg-white/90 shadow flex items-center justify-center text-[#6B6B6B] opacity-0 group-hover:opacity-100 transition-opacity">
-                  <ZoomIn size={16} />
-                </span>
-              </button>
-            </div>
-            {galleryImages.length > 1 && (
-              <div className="flex lg:hidden gap-3 overflow-x-auto pb-2">
-                {galleryImages.map((img, i) => (
-                  <GalleryThumb key={i} src={img} active={activeImg === i} onClick={() => selectImage(i)} />
-                ))}
+                  {t("รูปภาพ", "Photos", "图片")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setGalleryMode("blueprint")}
+                  className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-colors ${
+                    galleryMode === "blueprint" ? "bg-[#1A1A1A] text-white" : "text-[#6B6B6B] hover:text-[#1A1A1A]"
+                  }`}
+                >
+                  {t("แผนผังขนาด", "Blueprint", "尺寸图")}
+                </button>
               </div>
+            )}
+            {galleryMode === "blueprint" && showSizeBlueprint ? (
+              <SizeBlueprint
+                sizes={blueprintSizes}
+                activeIndex={blueprintSizeIndex}
+                hasReturn={orientationVariants.length > 0}
+                side={blueprintSide}
+                orientationLabel={
+                  orientationVariants.length > 0
+                    ? t(
+                        orientationVariants[activeOrientation]?.label_th,
+                        orientationVariants[activeOrientation]?.label_en,
+                        orientationVariants[activeOrientation]?.label_zh
+                      )
+                    : undefined
+                }
+                t={t}
+              />
+            ) : (
+              <>
+                <div className="flex gap-4">
+                  {galleryImages.length > 1 && (
+                    <div
+                      className="hidden lg:flex flex-col gap-3 w-20 shrink-0 max-h-[520px] overflow-y-auto"
+                      style={{ scrollbarWidth: "none" }}
+                    >
+                      {galleryImages.map((img, i) => (
+                        <GalleryThumb key={i} src={img} active={activeImg === i} onClick={() => selectImage(i)} />
+                      ))}
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setLightboxOpen(true)}
+                    aria-label={t("ดูรูปขยาย", "View larger image", "查看大图")}
+                    className="group relative flex-1 aspect-square overflow-hidden rounded-xl bg-white cursor-zoom-in"
+                  >
+                    <Image
+                      src={galleryImages[activeImg] ?? galleryImages[0]}
+                      alt={t(product.name_th, product.name_en, product.name_zh)}
+                      fill
+                      sizes="(max-width: 1024px) 100vw, 50vw"
+                      className="object-contain p-4 transition-all duration-300"
+                      priority
+                    />
+                    <span className="absolute bottom-3 right-3 w-9 h-9 rounded-full bg-white/90 shadow flex items-center justify-center text-[#6B6B6B] opacity-0 group-hover:opacity-100 transition-opacity">
+                      <ZoomIn size={16} />
+                    </span>
+                  </button>
+                </div>
+                {galleryImages.length > 1 && (
+                  <div className="flex lg:hidden gap-3 overflow-x-auto pb-2">
+                    {galleryImages.map((img, i) => (
+                      <GalleryThumb key={i} src={img} active={activeImg === i} onClick={() => selectImage(i)} />
+                    ))}
+                  </div>
+                )}
+              </>
             )}
           </FadeIn>
 
@@ -647,26 +691,6 @@ export function ProductPageClient({
                   dangerouslySetInnerHTML={{
                     __html: t(product.description_th, product.description_en, product.description_zh),
                   }}
-                />
-              </InfoAccordionItem>
-            )}
-            {showSizeBlueprint && (
-              <InfoAccordionItem title={t("ดูแผนผังขนาด", "Size Blueprint", "尺寸示意图")}>
-                <SizeBlueprint
-                  sizes={blueprintSizes}
-                  activeIndex={blueprintSizeIndex}
-                  hasReturn={orientationVariants.length > 0}
-                  side={blueprintSide}
-                  orientationLabel={
-                    orientationVariants.length > 0
-                      ? t(
-                          orientationVariants[activeOrientation]?.label_th,
-                          orientationVariants[activeOrientation]?.label_en,
-                          orientationVariants[activeOrientation]?.label_zh
-                        )
-                      : undefined
-                  }
-                  t={t}
                 />
               </InfoAccordionItem>
             )}

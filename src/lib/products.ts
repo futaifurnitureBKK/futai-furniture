@@ -1,6 +1,6 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
-import { supabaseServer } from "@/lib/supabase/server";
+import { supabaseServer, supabaseAdmin } from "@/lib/supabase/server";
 import type { Category, Product } from "@/types";
 
 // These listing queries back the homepage and category pages, which are hit
@@ -119,8 +119,13 @@ const DEFAULT_PRODUCT_PAGE_CONTENT: ProductPageContent = {
 // live product page immediately, not after up to 60s. Never throws — this
 // is non-critical overlay text, so any read failure (including the table
 // not existing yet) just falls back to the default copy.
+//
+// Uses supabaseAdmin (service-role), not supabaseServer (anon, RLS applies),
+// because this table has no anon SELECT policy — reading it with the anon
+// client silently returns 0 rows (not an error), masking every saved edit
+// behind the default copy. Safe here since this only ever runs server-side.
 export async function getProductPageContent(): Promise<ProductPageContent> {
-  const { data, error } = await supabaseServer.from("product_page_content").select("*").eq("id", 1).maybeSingle();
+  const { data, error } = await supabaseAdmin().from("product_page_content").select("*").eq("id", 1).maybeSingle();
   if (error || !data) return DEFAULT_PRODUCT_PAGE_CONTENT;
   return {
     shipping_th: data.shipping_th || DEFAULT_PRODUCT_PAGE_CONTENT.shipping_th,

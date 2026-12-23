@@ -26,6 +26,7 @@ import { useLanguage } from "@/store/language";
 import { toast } from "sonner";
 import type { Category, Product } from "@/types";
 import type { ProductPageContent } from "@/lib/products";
+import { SizeBlueprint, parseSizeDims } from "@/components/storefront/SizeBlueprint";
 
 function GalleryThumb({
   src,
@@ -109,6 +110,36 @@ export function ProductPageClient({
   // each with its own photo) — distinct from the plain-text size chips
   // below, which are a no-photo fallback for products without these.
   const sizeVariants = product.size_variants ?? [];
+
+  // Dimensions string with no photographed size variants may still list
+  // several widths — either full "-"-separated strings, or shared-suffix
+  // shorthand like "2000/2200/2600/3000xD1800xH750 mm". Both expand to the
+  // same flat list of full dimension strings, shared by the no-photo size
+  // chips below and the size blueprint diagram in the accordion.
+  const dimensionsTextBase =
+    activeSeat >= 0 && seatVariants[activeSeat].size ? seatVariants[activeSeat].size : product.dimensions;
+  const slashShorthandMatch = dimensionsTextBase.match(/^((?:[\d.]+\s*\/\s*)+[\d.]+)\s*(x.+)$/i);
+  const textSizes = slashShorthandMatch
+    ? slashShorthandMatch[1].split("/").map((n) => `${n.trim()}${slashShorthandMatch[2]}`)
+    : dimensionsTextBase
+        .split("-")
+        .map((s) => s.trim())
+        .filter(Boolean);
+
+  // Size blueprint diagram — only shown when every size in the list (whether
+  // photographed variants or plain dimension strings) parses cleanly into
+  // width/depth/height, so a partial/odd match never renders a broken
+  // diagram. Shares activeSize/activeSizeVariant with the pickers above, so
+  // it always reflects whatever the customer already selected.
+  const blueprintSizeStrings = sizeVariants.length > 0 ? sizeVariants.map((v) => v.size) : textSizes;
+  const blueprintSizeIndex = sizeVariants.length > 0 ? activeSizeVariant : activeSize;
+  const blueprintParsed = blueprintSizeStrings.map(parseSizeDims);
+  const blueprintSizes = blueprintParsed.filter((s): s is NonNullable<typeof s> => s !== null);
+  const showSizeBlueprint = blueprintSizeStrings.length > 1 && blueprintSizes.length === blueprintSizeStrings.length;
+  const blueprintSide: "left" | "right" =
+    /ซ้าย|left/i.test(orientationVariants[activeOrientation]?.label_th ?? orientationVariants[activeOrientation]?.label_en ?? "")
+      ? "left"
+      : "right";
 
   // One combined strip: cover photo first, then every color's photos, then
   // every seat count's photos, then every orientation's photos, then every
@@ -345,32 +376,17 @@ export function ProductPageClient({
                   </div>
                 </>
               ) : (
-                (() => {
-                  const dimensionsText =
-                    activeSeat >= 0 && seatVariants[activeSeat].size ? seatVariants[activeSeat].size : product.dimensions;
-                  // Some products pack several widths into one dimensions
-                  // string as "2000/2200/2600/3000xD1800xH750 mm" — a shared
-                  // depth/height with "/" between the widths — instead of
-                  // full "-"-separated dimension strings. Expand that
-                  // shorthand into complete per-width strings before
-                  // splitting into chips, so it gets the same picker.
-                  const slashShorthand = dimensionsText.match(/^((?:[\d.]+\s*\/\s*)+[\d.]+)\s*(x.+)$/i);
-                  const sizes = slashShorthand
-                    ? slashShorthand[1].split("/").map((n) => `${n.trim()}${slashShorthand[2]}`)
-                    : dimensionsText
-                        .split("-")
-                        .map((s) => s.trim())
-                        .filter(Boolean);
-                  if (sizes.length > 1) {
-                    const idx = activeSize < sizes.length ? activeSize : 0;
+                textSizes.length > 1 ? (
+                  (() => {
+                    const idx = activeSize < textSizes.length ? activeSize : 0;
                     return (
                       <>
                         <p className="text-xs text-[#6B6B6B] mb-1">
                           {t("ขนาด", "Dimensions", "尺寸")}
-                          <span className="text-[#1A1A1A] font-medium ml-1">: {sizes[idx]}</span>
+                          <span className="text-[#1A1A1A] font-medium ml-1">: {textSizes[idx]}</span>
                         </p>
                         <div className="flex flex-wrap gap-2 mt-1">
-                          {sizes.map((size, i) => (
+                          {textSizes.map((size, i) => (
                             <button
                               key={i}
                               type="button"
@@ -387,14 +403,13 @@ export function ProductPageClient({
                         </div>
                       </>
                     );
-                  }
-                  return (
-                    <>
-                      <p className="text-xs text-[#6B6B6B] mb-1">{t("ขนาด", "Dimensions", "尺寸")}</p>
-                      <p className="font-mono text-[#1A1A1A] font-medium">{dimensionsText}</p>
-                    </>
-                  );
-                })()
+                  })()
+                ) : (
+                  <>
+                    <p className="text-xs text-[#6B6B6B] mb-1">{t("ขนาด", "Dimensions", "尺寸")}</p>
+                    <p className="font-mono text-[#1A1A1A] font-medium">{dimensionsTextBase}</p>
+                  </>
+                )
               )}
             </div>
 
@@ -594,6 +609,17 @@ export function ProductPageClient({
                   dangerouslySetInnerHTML={{
                     __html: t(product.description_th, product.description_en, product.description_zh),
                   }}
+                />
+              </InfoAccordionItem>
+            )}
+            {showSizeBlueprint && (
+              <InfoAccordionItem title={t("ดูแผนผังขนาด", "Size Blueprint", "尺寸示意图")}>
+                <SizeBlueprint
+                  sizes={blueprintSizes}
+                  activeIndex={blueprintSizeIndex}
+                  hasReturn={orientationVariants.length > 0}
+                  side={blueprintSide}
+                  t={t}
                 />
               </InfoAccordionItem>
             )}

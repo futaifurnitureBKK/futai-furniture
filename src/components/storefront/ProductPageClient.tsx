@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -48,6 +48,31 @@ function GalleryThumb({
   );
 }
 
+function InfoAccordionItem({
+  title,
+  defaultOpen = false,
+  children,
+}: {
+  title: string;
+  defaultOpen?: boolean;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <div className="border-b border-[#E8E5E0] last:border-b-0">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className="w-full flex items-center justify-between gap-4 py-5 text-left font-bold text-[#1A1A1A]"
+      >
+        {title}
+        <Plus size={16} className={`shrink-0 transition-transform duration-200 ${open ? "rotate-45" : ""}`} />
+      </button>
+      {open && <div className="pb-5 text-sm text-[#6B6B6B] leading-relaxed">{children}</div>}
+    </div>
+  );
+}
+
 export function ProductPageClient({
   product,
   related,
@@ -63,6 +88,7 @@ export function ProductPageClient({
   const [activeImg, setActiveImg] = useState(0);
   const [activeVariant, setActiveVariant] = useState(-1); // -1 = no color picked yet
   const [activeSeat, setActiveSeat] = useState(-1); // -1 = no seat count picked yet
+  const [activeSize, setActiveSize] = useState(0); // which of several listed sizes is highlighted
   const [qty, setQty] = useState(1);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [showStickyBar, setShowStickyBar] = useState(false);
@@ -257,9 +283,9 @@ export function ProductPageClient({
                 seat count changes the physical dimensions of the desk.
                 Some products list several manufactured sizes in one string
                 separated by "-" (e.g. multiple conference table lengths) —
-                split those into separate boxes instead of one run-on line. */}
+                rendered as a selectable size picker (like the color/seat
+                pickers below) instead of a run-on line of read-only chips. */}
             <div className="bg-[#E8E5E0] rounded-lg px-4 py-3 mb-6">
-              <p className="text-xs text-[#6B6B6B] mb-1">{t("ขนาด", "Dimensions", "尺寸")}</p>
               {(() => {
                 const dimensionsText =
                   activeSeat >= 0 && seatVariants[activeSeat].size ? seatVariants[activeSeat].size : product.dimensions;
@@ -268,20 +294,38 @@ export function ProductPageClient({
                   .map((s) => s.trim())
                   .filter(Boolean);
                 if (sizes.length > 1) {
+                  const idx = activeSize < sizes.length ? activeSize : 0;
                   return (
-                    <div className="flex flex-wrap gap-2 mt-1">
-                      {sizes.map((size, i) => (
-                        <span
-                          key={i}
-                          className="font-mono text-xs text-[#1A1A1A] font-medium bg-white border border-[#D8D5CE] rounded px-2.5 py-1.5"
-                        >
-                          {size}
-                        </span>
-                      ))}
-                    </div>
+                    <>
+                      <p className="text-xs text-[#6B6B6B] mb-1">
+                        {t("ขนาด", "Dimensions", "尺寸")}
+                        <span className="text-[#1A1A1A] font-medium ml-1">: {sizes[idx]}</span>
+                      </p>
+                      <div className="flex flex-wrap gap-2 mt-1">
+                        {sizes.map((size, i) => (
+                          <button
+                            key={i}
+                            type="button"
+                            onClick={() => setActiveSize(i)}
+                            className={`font-mono text-xs font-medium rounded px-2.5 py-1.5 border-2 transition-all ${
+                              idx === i
+                                ? "border-[#C8102E] bg-white text-[#1A1A1A]"
+                                : "border-transparent bg-white/60 text-[#6B6B6B] hover:border-[#C9A876]"
+                            }`}
+                          >
+                            {size}
+                          </button>
+                        ))}
+                      </div>
+                    </>
                   );
                 }
-                return <p className="font-mono text-[#1A1A1A] font-medium">{dimensionsText}</p>;
+                return (
+                  <>
+                    <p className="text-xs text-[#6B6B6B] mb-1">{t("ขนาด", "Dimensions", "尺寸")}</p>
+                    <p className="font-mono text-[#1A1A1A] font-medium">{dimensionsText}</p>
+                  </>
+                );
               })()}
             </div>
 
@@ -435,20 +479,56 @@ export function ProductPageClient({
           </FadeIn>
         </div>
 
-        {/* Description — full-width section below the gallery/info, Shopee-style */}
-        {(product.description_th || product.description_en || product.description_zh) && (
-          <FadeIn className="mt-16">
-            <div className="bg-white rounded-xl p-6 sm:p-8 shadow-sm">
-              <h2 className="text-lg font-bold text-[#1A1A1A] mb-4 pb-4 border-b border-[#E8E5E0]">
-                {t("รายละเอียดสินค้า", "Product Description", "产品详情")}
-              </h2>
-              <div
-                className="prose prose-sm max-w-none text-[#6B6B6B] leading-relaxed"
-                dangerouslySetInnerHTML={{ __html: t(product.description_th, product.description_en, product.description_zh) }}
-              />
-            </div>
-          </FadeIn>
-        )}
+        {/* Info accordion — description, then company-wide shipping/warranty/
+            return policy (condensed from the real text on /warranty, linked
+            for full terms rather than restated in full here). */}
+        <FadeIn className="mt-16">
+          <div className="bg-white rounded-xl px-6 sm:px-8 shadow-sm">
+            {(product.description_th || product.description_en || product.description_zh) && (
+              <InfoAccordionItem title={t("รายละเอียดสินค้า", "Description", "产品详情")} defaultOpen>
+                <div
+                  className="prose prose-sm max-w-none text-[#6B6B6B] leading-relaxed"
+                  dangerouslySetInnerHTML={{
+                    __html: t(product.description_th, product.description_en, product.description_zh),
+                  }}
+                />
+              </InfoAccordionItem>
+            )}
+            <InfoAccordionItem title={t("การจัดส่งและติดตั้ง", "Shipping & Installation", "配送与安装")}>
+              <p>
+                {t(
+                  "จัดส่งฟรีทั่วประเทศจากคลังสินค้าในไทย พร้อมบริการติดตั้งโดยทีมงานมืออาชีพ ไม่มีค่าใช้จ่ายเพิ่มเติม",
+                  "Free nationwide delivery from our Thailand warehouse, with professional installation included at no extra charge.",
+                  "从泰国仓库免费全国配送，并由专业团队提供免费安装服务。"
+                )}
+              </p>
+            </InfoAccordionItem>
+            <InfoAccordionItem title={t("การรับประกัน", "Warranty", "保修")}>
+              <p className="mb-2">
+                {t(
+                  "รับประกันโครงสร้างและกลไก 2 ปี (วัสดุสิ้นเปลือง เช่น หนัง/ผ้าบุ 1 ปี) นับจากวันที่ส่งมอบสินค้า ครอบคลุมข้อบกพร่องจากการผลิต",
+                  "2-year warranty on structure and mechanisms (1 year for wear items like upholstery) from delivery, covering manufacturing defects.",
+                  "自交货之日起，结构及机械部件保修2年（易损件如面料保修1年），涵盖生产缺陷。"
+                )}
+              </p>
+              <Link href="/warranty" className="text-[#C8102E] hover:underline text-xs font-medium">
+                {t("ดูเงื่อนไขทั้งหมด →", "See full terms →", "查看完整条款 →")}
+              </Link>
+            </InfoAccordionItem>
+            <InfoAccordionItem title={t("การคืนสินค้า", "Returns", "退换货")}>
+              <p className="mb-2">
+                {t(
+                  "แจ้งปัญหาภายใน 7 วันหลังได้รับสินค้า พร้อมรูปถ่าย/วิดีโอ ทีมงานจะซ่อมหรือเปลี่ยนให้โดยไม่มีค่าใช้จ่าย หากเป็นข้อบกพร่องจากการผลิต",
+                  "Report any issue within 7 days of delivery with photos/video. We'll repair or replace at no cost if it's a manufacturing defect.",
+                  "收货后7天内提供照片/视频报告问题，如确认为生产缺陷，我们将免费维修或更换。"
+                )}
+              </p>
+              <Link href="/warranty" className="text-[#C8102E] hover:underline text-xs font-medium">
+                {t("ดูเงื่อนไขทั้งหมด →", "See full terms →", "查看完整条款 →")}
+              </Link>
+            </InfoAccordionItem>
+          </div>
+        </FadeIn>
 
         {/* Related products */}
         {related.length > 0 && (

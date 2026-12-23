@@ -112,19 +112,25 @@ export function ProductPageClient({
   const sizeVariants = product.size_variants ?? [];
 
   // Dimensions string with no photographed size variants may still list
-  // several widths — either full "-"-separated strings, or shared-suffix
-  // shorthand like "2000/2200/2600/3000xD1800xH750 mm". Both expand to the
-  // same flat list of full dimension strings, shared by the no-photo size
-  // chips below and the size blueprint diagram in the accordion.
+  // several widths, in any of three forms an admin might type: full
+  // "-"-separated strings, shared-suffix shorthand like
+  // "2000/2200/2600/3000xD1800xH750 mm", or several complete "WxDxH"
+  // strings themselves joined with "/" (e.g. typed one-by-one with no
+  // dedicated multi-size input available). All three expand to the same
+  // flat list of full dimension strings, shared by the no-photo size chips
+  // below and the size blueprint diagram in the accordion.
   const dimensionsTextBase =
     activeSeat >= 0 && seatVariants[activeSeat].size ? seatVariants[activeSeat].size : product.dimensions;
   const slashShorthandMatch = dimensionsTextBase.match(/^((?:[\d.]+\s*\/\s*)+[\d.]+)\s*(x.+)$/i);
+  const slashOfFullSizes = dimensionsTextBase.split("/").map((s) => s.trim());
   const textSizes = slashShorthandMatch
     ? slashShorthandMatch[1].split("/").map((n) => `${n.trim()}${slashShorthandMatch[2]}`)
-    : dimensionsTextBase
-        .split("-")
-        .map((s) => s.trim())
-        .filter(Boolean);
+    : slashOfFullSizes.length > 1 && slashOfFullSizes.every((s) => /x/i.test(s))
+      ? slashOfFullSizes
+      : dimensionsTextBase
+          .split("-")
+          .map((s) => s.trim())
+          .filter(Boolean);
 
   // Size blueprint diagram — only shown when every size in the list (whether
   // photographed variants or plain dimension strings) parses cleanly into

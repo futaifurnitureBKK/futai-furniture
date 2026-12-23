@@ -86,7 +86,11 @@ export async function POST(req: NextRequest) {
     .single();
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 400 });
+    const friendly =
+      error.code === "23505" && error.message.includes("sku")
+        ? `รหัสสินค้า (SKU) "${body.sku}" มีอยู่ในระบบแล้ว ลองใช้รหัสอื่น หรือแก้ไขสินค้าเดิมแทน`
+        : error.message;
+    return NextResponse.json({ error: friendly }, { status: 400 });
   }
   await logActivity(req, {
     action: "create",

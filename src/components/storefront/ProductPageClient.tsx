@@ -24,7 +24,7 @@ import { StaggerChildren, StaggerItem } from "@/components/animations/StaggerChi
 import { useCart } from "@/store/cart";
 import { useLanguage } from "@/store/language";
 import { toast } from "sonner";
-import type { Product } from "@/types";
+import type { Category, Product } from "@/types";
 
 function GalleryThumb({
   src,
@@ -48,7 +48,15 @@ function GalleryThumb({
   );
 }
 
-export function ProductPageClient({ product, related }: { product: Product; related: Product[] }) {
+export function ProductPageClient({
+  product,
+  related,
+  category,
+}: {
+  product: Product;
+  related: Product[];
+  category?: Category | null;
+}) {
   const { t, lang } = useLanguage();
   const { addItem } = useCart();
   const [quoteOpen, setQuoteOpen] = useState(false);
@@ -165,7 +173,9 @@ export function ProductPageClient({ product, related }: { product: Product; rela
         <Link href="/" className="hover:text-[#C8102E]">{t("หน้าแรก", "Home", "首页")}</Link>
         <span className="mx-2">›</span>
         <Link href={`/category/${product.category_slug}`} className="hover:text-[#C8102E]">
-          {product.category_slug.replace(/-/g, " ")}
+          {category
+            ? t(category.name_th, category.name_en, category.name_zh)
+            : product.category_slug.replace(/-/g, " ")}
         </Link>
         <span className="mx-2">›</span>
         <span className="text-[#1A1A1A]">{product.sku}</span>
@@ -177,7 +187,10 @@ export function ProductPageClient({ product, related }: { product: Product; rela
           <FadeIn className="space-y-4">
             <div className="flex gap-4">
               {galleryImages.length > 1 && (
-                <div className="hidden lg:flex flex-col gap-3 w-20 shrink-0 max-h-[520px] overflow-y-auto">
+                <div
+                  className="hidden lg:flex flex-col gap-3 w-20 shrink-0 max-h-[520px] overflow-y-auto"
+                  style={{ scrollbarWidth: "none" }}
+                >
                   {galleryImages.map((img, i) => (
                     <GalleryThumb key={i} src={img} active={activeImg === i} onClick={() => selectImage(i)} />
                   ))}

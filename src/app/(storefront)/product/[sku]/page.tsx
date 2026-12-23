@@ -99,7 +99,7 @@ export default async function ProductPage({ params }: PageProps) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
       />
-      <ProductPageClient product={product} related={related} />
+      <ProductPageClient product={product} related={related} category={category} />
     </>
   );
 }

@@ -625,6 +625,15 @@ export function ProductPageClient({
                   activeIndex={blueprintSizeIndex}
                   hasReturn={orientationVariants.length > 0}
                   side={blueprintSide}
+                  orientationLabel={
+                    orientationVariants.length > 0
+                      ? t(
+                          orientationVariants[activeOrientation]?.label_th,
+                          orientationVariants[activeOrientation]?.label_en,
+                          orientationVariants[activeOrientation]?.label_zh
+                        )
+                      : undefined
+                  }
                   t={t}
                 />
               </InfoAccordionItem>

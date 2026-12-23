@@ -1,5 +1,6 @@
 "use client";
-import { Maximize2 } from "lucide-react";
+import { useState } from "react";
+import { Maximize2, Ruler } from "lucide-react";
 
 export interface BlueprintSize {
   raw: string;
@@ -62,6 +63,7 @@ export function SizeBlueprint({
   orientationLabel?: string;
   t: (th: string, en: string, zh: string) => string;
 }) {
+  const [view, setView] = useState<"top" | "front">("top");
   const active = sizes[activeIndex] ?? sizes[0];
   if (!active) return null;
   const maxWidthMm = Math.max(...sizes.map((s) => s.widthMm));
@@ -113,14 +115,40 @@ export function SizeBlueprint({
   const minRoomDCm = Math.round(((hasReturn ? active.depthMm : mainDepthMm) + 1200) / 10);
   const cmPerPx = (1 / pxPerMm) * 10;
 
+  // Front elevation — true-scale side-on view at the product's real height.
+  // There's no slider: this product's height is fixed (not motorized), so
+  // showing one would misrepresent it. We just draw it from the front instead.
+  const FLOOR_Y = 330;
+  const deskHeightPx = active.heightMm * pxPerMm;
+  const topThickPx = 14;
+  const deskTopY = FLOOR_Y - deskHeightPx;
+  const legWPx = Math.max(8, wPx * 0.02);
+
   return (
     <div className="space-y-4">
       <div className="rounded-xl border border-[#E8E5E0] overflow-hidden bg-white">
         {/* Toolbar */}
         <div className="px-4 py-2.5 bg-white/80 border-b border-[#E8E5E0] flex flex-wrap items-center justify-between gap-2">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#6B6B6B]">
-            {t("แปลนบน", "Top-Down Plan", "俯视平面图")}
-          </p>
+          <div className="inline-flex p-0.5 rounded-full bg-[#F1F0EC] border border-[#E8E5E0]">
+            <button
+              type="button"
+              onClick={() => setView("top")}
+              className={`px-3 py-1 rounded-full text-[11px] font-semibold uppercase tracking-[0.08em] transition-colors ${
+                view === "top" ? "bg-[#1A1A1A] text-white" : "text-[#6B6B6B] hover:text-[#1A1A1A]"
+              }`}
+            >
+              {t("แปลนบน", "Top-Down", "俯视图")}
+            </button>
+            <button
+              type="button"
+              onClick={() => setView("front")}
+              className={`px-3 py-1 rounded-full text-[11px] font-semibold uppercase tracking-[0.08em] transition-colors ${
+                view === "front" ? "bg-[#1A1A1A] text-white" : "text-[#6B6B6B] hover:text-[#1A1A1A]"
+              }`}
+            >
+              {t("มุมมองด้านหน้า", "Front View", "正视图")}
+            </button>
+          </div>
           <div className="flex items-center gap-2 text-[11px] font-mono">
             <span className="px-2 py-0.5 rounded bg-[#F8F7F5] border border-[#E8E5E0] text-[#1A1A1A] font-medium">
               {Math.round(active.widthMm)} × {Math.round(hasReturn ? active.depthMm : mainDepthMm)} mm
@@ -153,6 +181,8 @@ export function SizeBlueprint({
               </marker>
             </defs>
 
+            {view === "top" && (
+            <>
             {/* Floor shadow */}
             <path d={pathD} fill="#1c1917" fillOpacity="0.08" transform="translate(6, 8)" style={{ transition: "d 0.35s ease" }} />
 
@@ -280,6 +310,90 @@ export function SizeBlueprint({
                 {Math.round(hasReturn ? active.depthMm : mainDepthMm)} mm
               </text>
             </g>
+            </>
+            )}
+
+            {view === "front" && (
+            <>
+            {/* Floor line */}
+            <line x1="40" y1={FLOOR_Y} x2={VIEW_W - 40} y2={FLOOR_Y} stroke="#1c1917" strokeOpacity="0.2" strokeWidth="2" />
+
+            {/* Desk legs */}
+            <rect x={leftX + legWPx * 0.5} y={deskTopY + topThickPx} width={legWPx} height={FLOOR_Y - (deskTopY + topThickPx)} fill="#57534e" style={{ transition: "all 0.35s ease" }} />
+            <rect x={rightX - legWPx * 1.5} y={deskTopY + topThickPx} width={legWPx} height={FLOOR_Y - (deskTopY + topThickPx)} fill="#57534e" style={{ transition: "all 0.35s ease" }} />
+
+            {/* Desk top (side-on) */}
+            <rect x={leftX} y={deskTopY} width={wPx} height={topThickPx} rx="2" fill="#4b5563" stroke="#1c1917" strokeWidth="1.6" style={{ transition: "all 0.35s ease" }} />
+            <rect x={leftX} y={deskTopY} width={wPx} height={topThickPx} rx="2" fill="url(#sb-wood)" style={{ transition: "all 0.35s ease" }} />
+
+            {/* Monitor (fixed scale) */}
+            <g style={{ transition: "transform 0.35s ease" }} transform={`translate(${CENTER_X}, ${deskTopY})`}>
+              <rect x={-monitorWPx / 2.6} y={-monitorWPx / 2.6} width={monitorWPx / 1.3} height={monitorWPx / 1.3 * 0.58} rx="2" fill="#1c1917" stroke="#57534e" strokeWidth="1" />
+              <rect x="-4" y={-6} width="8" height="10" fill="#1c1917" />
+              <text x="0" y={-monitorWPx / 2.6 - 8} textAnchor="middle" fontSize="9" fill="#57534e">
+                27&quot; {t("จอ", "Monitor", "显示器")}
+              </text>
+            </g>
+
+            {/* Chair (fixed scale) */}
+            <g style={{ transition: "transform 0.35s ease" }} transform={`translate(${isRight ? leftX + chairRPx * 1.6 : rightX - chairRPx * 1.6}, ${FLOOR_Y})`}>
+              <rect x={-chairRPx * 0.8} y={-chairRPx * 2.1} width={chairRPx * 1.6} height={chairRPx * 1.3} rx={chairRPx * 0.25} fill="#ffffff" stroke="#1c1917" strokeWidth="1.6" />
+              <rect x={-chairRPx * 0.12} y={-chairRPx * 0.85} width={chairRPx * 0.24} height={chairRPx * 0.85} fill="#1c1917" fillOpacity="0.6" />
+              <text x="0" y="16" textAnchor="middle" fontSize="9.5" fontWeight="500" fill="#78716c">
+                {t("เก้าอี้ (สเกลคงที่)", "Chair (fixed scale)", "椅子（固定比例）")}
+              </text>
+            </g>
+
+            {/* Width dimension */}
+            <g style={{ transition: "all 0.35s ease" }}>
+              <line x1={leftX} y1={deskTopY - 14} x2={leftX} y2={deskTopY - 38} stroke="#b45309" strokeOpacity="0.4" strokeWidth="1" strokeDasharray="3 3" />
+              <line x1={rightX} y1={deskTopY - 14} x2={rightX} y2={deskTopY - 38} stroke="#b45309" strokeOpacity="0.4" strokeWidth="1" strokeDasharray="3 3" />
+              <line
+                x1={leftX + 4}
+                y1={deskTopY - 28}
+                x2={rightX - 4}
+                y2={deskTopY - 28}
+                stroke="#b45309"
+                strokeWidth="1.6"
+                markerStart="url(#sb-arrow-start)"
+                markerEnd="url(#sb-arrow-end)"
+              />
+              <rect x={CENTER_X - 58} y={deskTopY - 41} width="116" height="24" rx="12" fill="#ffffff" stroke="#b45309" strokeWidth="1" />
+              <text x={CENTER_X} y={deskTopY - 28} textAnchor="middle" dominantBaseline="middle" fontSize="11" fontFamily="monospace" fontWeight="600" fill="#b45309">
+                {Math.round(active.widthMm)} mm
+              </text>
+            </g>
+
+            {/* Height dimension (fixed, not adjustable) */}
+            <g style={{ transition: "all 0.35s ease" }}>
+              <line x1={rightX + 10} y1={deskTopY} x2={rightX + 34} y2={deskTopY} stroke="#78716c" strokeOpacity="0.4" strokeWidth="1" strokeDasharray="3 3" />
+              <line x1={rightX + 10} y1={FLOOR_Y} x2={rightX + 34} y2={FLOOR_Y} stroke="#78716c" strokeOpacity="0.4" strokeWidth="1" strokeDasharray="3 3" />
+              <line
+                x1={rightX + 28}
+                y1={deskTopY + 4}
+                x2={rightX + 28}
+                y2={FLOOR_Y - 4}
+                stroke="#78716c"
+                strokeWidth="1.4"
+                markerStart="url(#sb-arrow-start)"
+                markerEnd="url(#sb-arrow-end)"
+              />
+              <rect x={rightX + 6} y={(deskTopY + FLOOR_Y) / 2 - 11} width="66" height="22" rx="11" fill="#ffffff" stroke="#d6d3d1" strokeWidth="1" />
+              <text
+                x={rightX + 39}
+                y={(deskTopY + FLOOR_Y) / 2}
+                textAnchor="middle"
+                dominantBaseline="middle"
+                fontSize="10.5"
+                fontFamily="monospace"
+                fontWeight="500"
+                fill="#57534e"
+              >
+                {Math.round(active.heightMm)} mm
+              </text>
+            </g>
+            </>
+            )}
           </svg>
         </div>
 
@@ -299,24 +413,43 @@ export function SizeBlueprint({
         </div>
       </div>
 
-      <div className="bg-[#F8F7F5] rounded-xl border border-[#E8E5E0] p-3.5 flex items-center gap-3">
-        <div className="w-8 h-8 rounded-lg bg-white border border-[#E8E5E0] flex items-center justify-center text-[#b45309] shrink-0">
-          <Maximize2 size={15} />
-        </div>
-        <div className="flex-1 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <p className="text-[10px] text-[#6B6B6B] uppercase tracking-wider">
-              {t("พื้นที่แนะนำขั้นต่ำ (ประมาณ)", "Suggested min. space (approx.)", "建议最小空间（约）")}
-            </p>
-            <p className="font-mono font-semibold text-[#1A1A1A] mt-0.5">
-              {minRoomWCm} × {minRoomDCm} cm
+      {view === "top" ? (
+        <div className="bg-[#F8F7F5] rounded-xl border border-[#E8E5E0] p-3.5 flex items-center gap-3">
+          <div className="w-8 h-8 rounded-lg bg-white border border-[#E8E5E0] flex items-center justify-center text-[#b45309] shrink-0">
+            <Maximize2 size={15} />
+          </div>
+          <div className="flex-1 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-[10px] text-[#6B6B6B] uppercase tracking-wider">
+                {t("พื้นที่แนะนำขั้นต่ำ (ประมาณ)", "Suggested min. space (approx.)", "建议最小空间（约）")}
+              </p>
+              <p className="font-mono font-semibold text-[#1A1A1A] mt-0.5">
+                {minRoomWCm} × {minRoomDCm} cm
+              </p>
+            </div>
+            <p className="text-[11px] text-[#6B6B6B] text-right max-w-[55%]">
+              {t("เผื่อระยะเดินและดึงเก้าอี้ด้านหลังราว 120 ซม.", "Allows ~120cm clearance for walking and pulling out the chair.", "预留约120厘米的走动和拉椅空间。")}
             </p>
           </div>
-          <p className="text-[11px] text-[#6B6B6B] text-right max-w-[55%]">
-            {t("เผื่อระยะเดินและดึงเก้าอี้ด้านหลังราว 120 ซม.", "Allows ~120cm clearance for walking and pulling out the chair.", "预留约120厘米的走动和拉椅空间。")}
-          </p>
         </div>
-      </div>
+      ) : (
+        <div className="bg-[#F8F7F5] rounded-xl border border-[#E8E5E0] p-3.5 flex items-center gap-3">
+          <div className="w-8 h-8 rounded-lg bg-white border border-[#E8E5E0] flex items-center justify-center text-[#b45309] shrink-0">
+            <Ruler size={15} />
+          </div>
+          <div className="flex-1 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-[10px] text-[#6B6B6B] uppercase tracking-wider">
+                {t("ความสูงโต๊ะ (คงที่)", "Desk height (fixed)", "桌面高度（固定）")}
+              </p>
+              <p className="font-mono font-semibold text-[#1A1A1A] mt-0.5">{Math.round(active.heightMm)} mm</p>
+            </div>
+            <p className="text-[11px] text-[#6B6B6B] text-right max-w-[55%]">
+              {t("รุ่นนี้ไม่มีมอเตอร์ปรับระดับ ความสูงคงที่ทุกขนาด", "This model isn't motorized — height stays fixed at every size.", "此型号非电动款，所有尺寸的高度均固定。")}
+            </p>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

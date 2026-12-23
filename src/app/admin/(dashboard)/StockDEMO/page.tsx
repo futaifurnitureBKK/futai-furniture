@@ -3,7 +3,7 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import {
   Search, Download, PackageSearch, TriangleAlert, Plus, Trash2, Archive, ArchiveRestore,
-  Loader2, Upload, History, Database, RefreshCw, Store, Image as ImageIcon, GripVertical, ClipboardList,
+  Loader2, Upload, History, Database, RefreshCw, Store, Image as ImageIcon, GripVertical, ClipboardList, Globe,
 } from "lucide-react";
 import type { Plan } from "@/lib/stock-sync";
 import { toast } from "sonner";
@@ -80,6 +80,7 @@ interface DbProduct {
   from_stock: boolean;
   archived: boolean;
   in_showroom: boolean;
+  show_on_website: boolean;
   sort_order: number;
   stock_variants: DbVariant[];
   // "สต็อกร่วม" — only ever true for a handful of models whose sizes all
@@ -883,6 +884,22 @@ export default function StockPage() {
     }
   }
 
+  // Whether this product shows on the public "/all-products" page —
+  // immediate save, same pattern as toggleShowroom above.
+  async function toggleShowOnWebsite(p: DbProduct) {
+    const next = !p.show_on_website;
+    setProducts((list) => list.map((x) => (x.id === p.id ? { ...x, show_on_website: next } : x)));
+    const res = await fetch(`/api/admin/stock/${p.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ show_on_website: next }),
+    });
+    if (!res.ok) {
+      setProducts((list) => list.map((x) => (x.id === p.id ? { ...x, show_on_website: !next } : x)));
+      toast.error(t("บันทึกไม่สำเร็จ", "Save failed", "保存失败"));
+    }
+  }
+
   // "สต็อกร่วม" — turning this on starts pooling this model's sizes into one
   // shared module count (see shared_available_modules etc.); turning it off
   // leaves whatever modules it had, just stops syncing them into available.
@@ -1534,6 +1551,17 @@ export default function StockPage() {
                                       >
                                         <Store size={10} />
                                         {t("โชว์รูม", "Showroom", "展厅")}
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => toggleShowOnWebsite(p)}
+                                        title={t("กดเพื่อแสดง/ซ่อนสินค้านี้ในหน้าเว็บไซต์ \"สินค้าทั้งหมด\"", "Click to show/hide this product on the public \"All products\" page", "点击在公开的\"全部产品\"页面显示/隐藏此产品")}
+                                        className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-semibold transition-colors ${
+                                          p.show_on_website ? "bg-green-100 text-green-700 hover:bg-green-200" : "bg-[#F0EDE6] text-[#9CA3AF] hover:bg-[#E8E5E0]"
+                                        }`}
+                                      >
+                                        <Globe size={10} />
+                                        {t("หน้าเว็บไซต์", "Website", "网站")}
                                       </button>
                                       <button
                                         type="button"

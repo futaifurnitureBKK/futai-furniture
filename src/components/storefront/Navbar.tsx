@@ -22,6 +22,7 @@ export function Navbar() {
 
   const navLinks = [
     { label: t("หมวดหมู่สินค้า", "Categories", "产品分类"), href: "/category/office-chair" },
+    { label: t("สินค้าทั้งหมด", "All Products", "全部产品"), href: "/all-products" },
     { label: t("โชว์รูม", "Showroom", "展厅"), href: "/showroom" },
     { label: t("เกี่ยวกับเรา", "About", "关于我们"), href: "#about" },
   ];
@@ -139,6 +140,13 @@ export function Navbar() {
                   {t(cat.name_th, cat.name_en, cat.name_zh)}
                 </Link>
               ))}
+              <Link
+                href="/all-products"
+                className="py-2 text-[#1A1A1A] font-medium"
+                onClick={() => setMenuOpen(false)}
+              >
+                {t("สินค้าทั้งหมด", "All Products", "全部产品")}
+              </Link>
               <Link
                 href="/showroom"
                 className="py-2 text-[#1A1A1A] font-medium"

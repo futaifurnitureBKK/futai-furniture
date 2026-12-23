@@ -10,6 +10,7 @@ export const PRODUCT_FIELDS = [
   "boxes_per_item",
   "archived",
   "in_showroom",
+  "show_on_website",
   "made_to_order",
   "shared_stock",
   "image_urls",

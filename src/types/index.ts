@@ -158,6 +158,13 @@ export interface SeatVariant {
   images: string[];
 }
 
+export interface OrientationVariant {
+  label_th: string;
+  label_en: string;
+  label_zh: string;
+  images: string[];
+}
+
 export interface Product {
   id: string;
   sku: string;
@@ -176,6 +183,7 @@ export interface Product {
   tags: string[];
   color_variants?: ColorVariant[];
   seat_variants?: SeatVariant[];
+  orientation_variants?: OrientationVariant[];
   is_featured: boolean;
   is_active: boolean;
   view_count: number;

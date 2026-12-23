@@ -27,6 +27,7 @@ export async function POST(req: NextRequest) {
   const colorVariantsIn: { label_th: string; hex: string; images: string[] }[] = body.color_variants ?? [];
   const seatVariantsIn: { seats: number; size: string; images: string[] }[] = Array.isArray(body.seat_variants) ? body.seat_variants : [];
   const seat_variants = seatVariantsIn.filter((v) => Number.isFinite(v.seats) && v.seats > 0);
+  const orientationVariantsIn: { label_th: string; images: string[] }[] = Array.isArray(body.orientation_variants) ? body.orientation_variants : [];
 
   // The translation API (MyMemory) occasionally times out or rate-limits —
   // that shouldn't block saving the product. Fall back to the Thai text
@@ -43,10 +44,11 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  const [nameT, descT, variantLabels] = await Promise.all([
+  const [nameT, descT, variantLabels, orientationLabels] = await Promise.all([
     translateOrFallback(name_th, false),
     translateOrFallback(description_th, true),
     Promise.all(colorVariantsIn.map((v) => translateOrFallback(v.label_th, false))),
+    Promise.all(orientationVariantsIn.map((v) => translateOrFallback(v.label_th, false))),
   ]);
   const name_en = nameT.en;
   const name_zh = nameT.zh;
@@ -57,6 +59,12 @@ export async function POST(req: NextRequest) {
     label_en: variantLabels[i].en,
     label_zh: variantLabels[i].zh,
     hex: v.hex,
+    images: v.images,
+  }));
+  const orientation_variants = orientationVariantsIn.map((v, i) => ({
+    label_th: v.label_th,
+    label_en: orientationLabels[i].en,
+    label_zh: orientationLabels[i].zh,
     images: v.images,
   }));
 
@@ -79,6 +87,7 @@ export async function POST(req: NextRequest) {
       tags: body.tags ?? [],
       color_variants,
       seat_variants,
+      orientation_variants,
       is_featured: body.is_featured ?? false,
       is_active: body.is_active ?? true,
     })

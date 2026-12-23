@@ -90,6 +90,26 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ sk
     const seatVariantsIn: { seats: number; size: string; images: string[] }[] = Array.isArray(body.seat_variants) ? body.seat_variants : [];
     update.seat_variants = seatVariantsIn.filter((v) => Number.isFinite(v.seats) && v.seats > 0);
   }
+  if ("orientation_variants" in body) {
+    const orientationVariantsIn: { label_th: string; images: string[] }[] = Array.isArray(body.orientation_variants) ? body.orientation_variants : [];
+    const labels = await Promise.all(
+      orientationVariantsIn.map(async (v) => {
+        try {
+          return await translateToEnZh(v.label_th, false);
+        } catch (err) {
+          translationFailed = true;
+          console.warn("Translation failed for orientation label, falling back to Thai text:", err);
+          return { en: v.label_th, zh: v.label_th };
+        }
+      })
+    );
+    update.orientation_variants = orientationVariantsIn.map((v, i) => ({
+      label_th: v.label_th,
+      label_en: labels[i].en,
+      label_zh: labels[i].zh,
+      images: v.images,
+    }));
+  }
 
   const { data, error } = await db.from("products").update(update).eq("sku", sku).select().single();
 

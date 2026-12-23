@@ -88,6 +88,7 @@ export function ProductPageClient({
   const [activeImg, setActiveImg] = useState(0);
   const [activeVariant, setActiveVariant] = useState(-1); // -1 = no color picked yet
   const [activeSeat, setActiveSeat] = useState(-1); // -1 = no seat count picked yet
+  const [activeOrientation, setActiveOrientation] = useState(0); // which orientation (e.g. left/right return) is shown
   const [activeSize, setActiveSize] = useState(0); // which of several listed sizes is highlighted
   const [qty, setQty] = useState(1);
   const [lightboxOpen, setLightboxOpen] = useState(false);
@@ -97,16 +98,20 @@ export function ProductPageClient({
   // Order as configured in the admin (reorderable there), not auto-sorted —
   // lets the admin control the button order shown to customers.
   const seatVariants = product.seat_variants ?? [];
+  // Non-color, non-seat photo variants (e.g. an L-shaped desk's left-return
+  // vs. right-return photos) — same idea as color/seat, just a plain label.
+  const orientationVariants = product.orientation_variants ?? [];
 
   // One combined strip: cover photo first, then every color's photos, then
-  // every seat count's photos — all always visible, regardless of which
-  // variant is currently picked. Each entry remembers which color/seat
-  // count (if any) it belongs to, so picking a thumbnail also syncs the
-  // matching selector, and vice versa.
+  // every seat count's photos, then every orientation's photos — all always
+  // visible, regardless of which variant is currently picked. Each entry
+  // remembers which color/seat/orientation (if any) it belongs to, so
+  // picking a thumbnail also syncs the matching selector, and vice versa.
   const galleryEntries = [
-    ...product.images.map((src) => ({ src, variantIndex: -1, seatIndex: -1 })),
-    ...colorVariants.flatMap((v, vi) => v.images.map((src) => ({ src, variantIndex: vi, seatIndex: -1 }))),
-    ...seatVariants.flatMap((v, si) => v.images.map((src) => ({ src, variantIndex: -1, seatIndex: si }))),
+    ...product.images.map((src) => ({ src, variantIndex: -1, seatIndex: -1, orientationIndex: -1 })),
+    ...colorVariants.flatMap((v, vi) => v.images.map((src) => ({ src, variantIndex: vi, seatIndex: -1, orientationIndex: -1 }))),
+    ...seatVariants.flatMap((v, si) => v.images.map((src) => ({ src, variantIndex: -1, seatIndex: si, orientationIndex: -1 }))),
+    ...orientationVariants.flatMap((v, oi) => v.images.map((src) => ({ src, variantIndex: -1, seatIndex: -1, orientationIndex: oi }))),
   ];
   const galleryImages = galleryEntries.map((e) => e.src);
 
@@ -114,6 +119,7 @@ export function ProductPageClient({
     setActiveImg(i);
     setActiveVariant(galleryEntries[i].variantIndex);
     setActiveSeat(galleryEntries[i].seatIndex);
+    setActiveOrientation(galleryEntries[i].orientationIndex);
   }
 
   function selectVariant(idx: number) {
@@ -129,6 +135,12 @@ export function ProductPageClient({
     // no photo of its own — otherwise whatever photo was showing before
     // (e.g. a different seat count's) stays up, wrongly implying it's a
     // match for the newly picked seat count.
+    setActiveImg(i >= 0 ? i : 0);
+  }
+
+  function selectOrientation(idx: number) {
+    const i = galleryEntries.findIndex((e) => e.orientationIndex === idx);
+    setActiveOrientation(idx);
     setActiveImg(i >= 0 ? i : 0);
   }
 
@@ -388,6 +400,40 @@ export function ProductPageClient({
                     >
                       <User size={16} />
                       <span className="text-xs font-medium mt-0.5">{v.seats}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Orientation variants (e.g. left/right return on an L-shaped
+                desk) — purely a photo swap like color/seat, no separate
+                price or stock, so it's pre-selected rather than required. */}
+            {orientationVariants.length > 0 && (
+              <div className="mb-6">
+                <p className="text-xs text-[#6B6B6B] mb-2">
+                  {t("ด้าน", "Side", "朝向")}
+                  <span className="text-[#1A1A1A] font-medium ml-1">
+                    : {t(
+                        orientationVariants[activeOrientation]?.label_th,
+                        orientationVariants[activeOrientation]?.label_en,
+                        orientationVariants[activeOrientation]?.label_zh
+                      )}
+                  </span>
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {orientationVariants.map((v, i) => (
+                    <button
+                      key={i}
+                      type="button"
+                      onClick={() => selectOrientation(i)}
+                      className={`px-4 h-9 rounded-lg border-2 text-sm font-medium transition-all ${
+                        activeOrientation === i
+                          ? "border-[#C8102E] bg-[#C8102E]/5 text-[#C8102E]"
+                          : "border-[#E8E5E0] text-[#6B6B6B] hover:border-[#C9A876]"
+                      }`}
+                    >
+                      {t(v.label_th, v.label_en, v.label_zh)}
                     </button>
                   ))}
                 </div>

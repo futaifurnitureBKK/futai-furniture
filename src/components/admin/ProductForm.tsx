@@ -66,6 +66,11 @@ interface SeatVariantInput {
   images: string[];
 }
 
+interface OrientationVariantInput {
+  label_th: string;
+  images: string[];
+}
+
 export interface ProductFormValues {
   sku: string;
   name_th: string;
@@ -78,6 +83,7 @@ export interface ProductFormValues {
   tags: string;
   colorVariants: ColorVariantInput[];
   seatVariants: SeatVariantInput[];
+  orientationVariants: OrientationVariantInput[];
   is_featured: boolean;
   is_active: boolean;
 }
@@ -95,6 +101,7 @@ function toFormValues(p?: Product): ProductFormValues {
     tags: p?.tags?.join(", ") ?? "",
     colorVariants: p?.color_variants?.map((v) => ({ label_th: v.label_th, hex: v.hex, images: v.images })) ?? [],
     seatVariants: p?.seat_variants?.map((v) => ({ seats: String(v.seats), size: v.size ?? "", images: v.images })) ?? [],
+    orientationVariants: p?.orientation_variants?.map((v) => ({ label_th: v.label_th, images: v.images })) ?? [],
     is_featured: p?.is_featured ?? false,
     is_active: p?.is_active ?? true,
   };
@@ -224,6 +231,24 @@ export function ProductForm({
     set("seatVariants", next);
   }
 
+  function addOrientationVariant() {
+    set("orientationVariants", [...values.orientationVariants, { label_th: "", images: [] }]);
+  }
+
+  function updateOrientationVariant(idx: number, patch: Partial<OrientationVariantInput>) {
+    set(
+      "orientationVariants",
+      values.orientationVariants.map((v, i) => (i === idx ? { ...v, ...patch } : v))
+    );
+  }
+
+  function removeOrientationVariant(idx: number) {
+    set(
+      "orientationVariants",
+      values.orientationVariants.filter((_, i) => i !== idx)
+    );
+  }
+
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setSaving(true);
@@ -248,6 +273,9 @@ export function ProductForm({
       seat_variants: values.seatVariants
         .filter((v) => v.seats.trim() && Number(v.seats) > 0)
         .map((v) => ({ seats: Number(v.seats), size: (v.size ?? "").trim(), images: v.images })),
+      orientation_variants: values.orientationVariants
+        .filter((v) => v.label_th.trim())
+        .map((v) => ({ label_th: v.label_th.trim(), images: v.images })),
       is_featured: values.is_featured,
       is_active: values.is_active,
     };
@@ -536,6 +564,49 @@ export function ProductForm({
             </div>
           )}
           <p className="text-xs text-[#9B9B9B] mt-1">หน้าเว็บจะแสดงเป็นปุ่มให้ลูกค้าเลือกจำนวนที่นั่ง แล้วสลับรูปตามที่เลือก (ไม่มีการโชว์ราคา)</p>
+        </div>
+
+        <div className="sm:col-span-2">
+          <div className="flex items-center justify-between mb-1.5">
+            <label className="block text-sm font-medium text-[#1A1A1A]">ตัวเลือกด้าน/มุม (ถ้ามี)</label>
+            <Button type="button" variant="outline" size="sm" onClick={addOrientationVariant}>
+              + เพิ่มตัวเลือก
+            </Button>
+          </div>
+          {values.orientationVariants.length === 0 ? (
+            <p className="text-xs text-[#9B9B9B]">
+              ยังไม่มีตัวเลือกด้าน/มุม — ใช้กับโต๊ะตัวแอล (L-shape) ที่มีรูปแยกตามมุมซ้าย/ขวา หรือสินค้าที่มีรูปแบบอื่นให้เลือกโดยไม่ต่างราคา
+            </p>
+          ) : (
+            <div className="space-y-4">
+              {values.orientationVariants.map((v, i) => (
+                <div key={i} className="rounded-lg border border-[#E8E5E0] p-3 space-y-3">
+                  <ImageUploader
+                    images={v.images}
+                    onChange={(images) => updateOrientationVariant(i, { images })}
+                  />
+                  <div className="flex items-center gap-3">
+                    <Input
+                      value={v.label_th}
+                      onChange={(e) => updateOrientationVariant(i, { label_th: e.target.value })}
+                      placeholder="ชื่อตัวเลือก เช่น มุมซ้าย"
+                      className="flex-1"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => removeOrientationVariant(i)}
+                      className="shrink-0 text-[#C8102E] border-[#C8102E]/30 hover:bg-[#C8102E]/5"
+                    >
+                      ลบตัวเลือกนี้
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+          <p className="text-xs text-[#9B9B9B] mt-1">ระบบจะแปลชื่อเป็นอังกฤษและจีนให้อัตโนมัติตอนบันทึก</p>
         </div>
 
         <div className="sm:col-span-2">

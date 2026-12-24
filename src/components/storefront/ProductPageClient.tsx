@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   ShoppingCart,
   MapPin,
@@ -99,7 +100,15 @@ export function ProductPageClient({
   const [activeOrientation, setActiveOrientation] = useState(0); // which orientation (e.g. left/right return) is shown
   const [activeSizeVariant, setActiveSizeVariant] = useState(0); // which photographed size variant is shown
   const [activeSize, setActiveSize] = useState(0); // which of several listed sizes is highlighted (no-photo fallback)
-  const [galleryMode, setGalleryMode] = useState<"photo" | "blueprint">("photo"); // swaps the main image for the size blueprint diagram
+  // Switching between real family members (e.g. DP2820 -> DP1420) is a full
+  // page navigation, which would otherwise always reset back to "photo" —
+  // dropping the user out of the blueprint they were comparing sizes in.
+  // The family-switcher links carry ?view=blueprint so the next page starts
+  // in the same view instead.
+  const searchParams = useSearchParams();
+  const [galleryMode, setGalleryMode] = useState<"photo" | "blueprint">(
+    searchParams.get("view") === "blueprint" ? "blueprint" : "photo"
+  ); // swaps the main image for the size blueprint diagram
   // Shows the illustrative DP2820 x2 cross-cluster layout in place of the
   // real blueprint. Purely a visual idea — DP2820-X2 has no real SKU,
   // photo, or price, so this never touches the family switcher or the
@@ -483,7 +492,7 @@ export function ProductPageClient({
                     return isCurrent ? (
                       <div key={p.sku}>{card}</div>
                     ) : (
-                      <Link key={p.sku} href={`/product/${p.sku}`}>
+                      <Link key={p.sku} href={`/product/${p.sku}${galleryMode === "blueprint" ? "?view=blueprint" : ""}`}>
                         {card}
                       </Link>
                     );

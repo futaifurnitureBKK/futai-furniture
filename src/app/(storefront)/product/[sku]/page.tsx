@@ -37,13 +37,19 @@ export default async function ProductPage({ params }: PageProps) {
   const product = await getProductBySku(sku);
   if (!product || !product.is_active) notFound();
 
-  const [related, category, pageContent] = await Promise.all([
-    getProductsByCategory(product.category_slug).then((products) =>
-      products.filter((p) => p.sku !== sku).slice(0, 4)
-    ),
+  const [categoryProducts, category, pageContent] = await Promise.all([
+    getProductsByCategory(product.category_slug),
     getCategoryBySlug(product.category_slug),
     getProductPageContent(),
   ]);
+  const related = categoryProducts.filter((p) => p.sku !== sku).slice(0, 4);
+  // Other real products sharing a tag with this one — an admin-editable way
+  // to link genuine SKU "families" (e.g. DP1420/DP2820, same desk in
+  // different sizes) as a switcher, instead of fabricating config options
+  // on a single product page for SKUs that are actually separate listings.
+  const family = categoryProducts.filter(
+    (p) => p.sku !== sku && p.tags.some((tag) => product.tags.includes(tag))
+  );
 
   const breadcrumbJsonLd = {
     "@context": "https://schema.org",
@@ -100,7 +106,7 @@ export default async function ProductPage({ params }: PageProps) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
       />
-      <ProductPageClient product={product} related={related} category={category} pageContent={pageContent} />
+      <ProductPageClient product={product} related={related} family={family} category={category} pageContent={pageContent} />
     </>
   );
 }

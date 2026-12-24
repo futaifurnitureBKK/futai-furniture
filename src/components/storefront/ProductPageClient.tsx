@@ -78,11 +78,13 @@ function InfoAccordionItem({
 export function ProductPageClient({
   product,
   related,
+  family,
   category,
   pageContent,
 }: {
   product: Product;
   related: Product[];
+  family: Product[];
   category?: Category | null;
   pageContent: ProductPageContent;
 }) {
@@ -149,6 +151,16 @@ export function ProductPageClient({
     /ซ้าย|left/i.test(orientationVariants[activeOrientation]?.label_th ?? orientationVariants[activeOrientation]?.label_en ?? "")
       ? "left"
       : "right";
+
+  // Real sibling products (e.g. DP1420/DP2820 — same desk, different sizes,
+  // each its own SKU/page) tagged by an admin as the same family. Sorted by
+  // parsed width when every member parses cleanly, so the switcher reads
+  // smallest-to-largest; otherwise left in whatever order the DB returned.
+  const familyMembers = [product, ...family];
+  const familySortable = familyMembers.every((p) => parseSizeDims(p.dimensions) !== null);
+  const sortedFamily = familySortable
+    ? [...familyMembers].sort((a, b) => parseSizeDims(a.dimensions)!.widthMm - parseSizeDims(b.dimensions)!.widthMm)
+    : familyMembers;
 
   // One combined strip: cover photo first, then every color's photos, then
   // every seat count's photos, then every orientation's photos, then every
@@ -393,6 +405,60 @@ export function ProductPageClient({
               <p className="text-[#6B6B6B] text-sm mb-6">
                 {product.name_en}
               </p>
+            )}
+
+            {/* Family switcher — real sibling SKUs an admin tagged together
+                (e.g. DP1420/DP2820), each linking to its own real product
+                page. Not a fake in-page config picker: these are genuinely
+                separate listings. */}
+            {family.length > 0 && (
+              <div className="mb-6">
+                <p className="text-xs text-[#6B6B6B] mb-2">
+                  {t("เลือกรุ่นในซีรีส์เดียวกัน", "Choose a model in this series", "选择同系列型号")}
+                </p>
+                <div className="grid grid-cols-1 gap-2">
+                  {sortedFamily.map((p) => {
+                    const isCurrent = p.sku === product.sku;
+                    const card = (
+                      <div
+                        className={`p-3 rounded-xl border-2 flex items-center justify-between gap-3 transition-all ${
+                          isCurrent ? "border-[#C8102E] bg-white" : "border-[#E8E5E0] bg-white/60 hover:border-[#C9A876]"
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold text-[#1A1A1A] truncate">
+                            {t(p.name_th, p.name_en, p.name_zh)}
+                          </p>
+                          <p className="text-[11px] font-mono text-[#6B6B6B] mt-0.5">
+                            {p.sku} · {p.dimensions}
+                          </p>
+                        </div>
+                        {isCurrent && (
+                          <span className="text-[10px] font-semibold text-[#C8102E] shrink-0">
+                            {t("กำลังดู", "Viewing", "正在查看")}
+                          </span>
+                        )}
+                      </div>
+                    );
+                    return isCurrent ? (
+                      <div key={p.sku}>{card}</div>
+                    ) : (
+                      <Link key={p.sku} href={`/product/${p.sku}`}>
+                        {card}
+                      </Link>
+                    );
+                  })}
+                </div>
+                {product.tags.includes("ซีรีส์พาร์ทิชั่น DP") && (
+                  <p className="text-[11px] text-[#6B6B6B] mt-2">
+                    {t(
+                      "ต้องการ 4 ที่นั่ง? นำ DP2820 สองชุดมาวางชนกันเป็นรูปกากบาทได้ (ไม่ใช่สินค้าชิ้นเดียว)",
+                      "Need 4 seats? Two DP2820 units can be placed cross-wise together (not sold as a single SKU).",
+                      "需要4人位？可将两套DP2820十字形拼接摆放（非单一商品）。"
+                    )}
+                  </p>
+                )}
+              </div>
             )}
 
             {/* Dimensions — three tiers, most specific first:

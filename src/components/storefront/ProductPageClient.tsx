@@ -133,16 +133,18 @@ export function ProductPageClient({
           .map((s) => s.trim())
           .filter(Boolean);
 
-  // Size blueprint diagram — only shown when every size in the list (whether
-  // photographed variants or plain dimension strings) parses cleanly into
-  // width/depth/height, so a partial/odd match never renders a broken
-  // diagram. Shares activeSize/activeSizeVariant with the pickers above, so
-  // it always reflects whatever the customer already selected.
+  // Size blueprint diagram — shown whenever every size in the list (whether
+  // photographed variants, several plain dimension strings, or just the
+  // product's one fixed size) parses cleanly into width/depth/height, so a
+  // partial/odd match never renders a broken diagram. A single clean size
+  // still gets a diagram (just no size-to-size comparison) — most of the
+  // catalog is one fixed size per product. Shares activeSize/activeSizeVariant
+  // with the pickers above, so it always reflects whatever's selected.
   const blueprintSizeStrings = sizeVariants.length > 0 ? sizeVariants.map((v) => v.size) : textSizes;
   const blueprintSizeIndex = sizeVariants.length > 0 ? activeSizeVariant : activeSize;
   const blueprintParsed = blueprintSizeStrings.map(parseSizeDims);
   const blueprintSizes = blueprintParsed.filter((s): s is NonNullable<typeof s> => s !== null);
-  const showSizeBlueprint = blueprintSizeStrings.length > 1 && blueprintSizes.length === blueprintSizeStrings.length;
+  const showSizeBlueprint = blueprintSizes.length > 0 && blueprintSizes.length === blueprintSizeStrings.length;
   const blueprintSide: "left" | "right" =
     /ซ้าย|left/i.test(orientationVariants[activeOrientation]?.label_th ?? orientationVariants[activeOrientation]?.label_en ?? "")
       ? "left"

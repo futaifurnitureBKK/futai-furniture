@@ -10,11 +10,12 @@ export interface BlueprintSize {
 }
 
 // Pulls width/depth/height out of a dimensions string like
-// "2000xD1800xH750 mm" or "120x60x75 cm" regardless of the D/H prefixes,
-// spacing, or where in a longer string it sits. Normalizes everything to mm
-// so differently-unit sizes still scale correctly against each other.
+// "2000xD1800xH750 mm", "120x60x75 cm", or "1420*1420*1100MM" (admins type
+// both "x" and "*" as the multiplication sign) regardless of the D/H
+// prefixes, spacing, or where in a longer string it sits. Normalizes
+// everything to mm so differently-unit sizes still scale correctly.
 export function parseSizeDims(raw: string): BlueprintSize | null {
-  const m = raw.match(/(\d+(?:\.\d+)?)\s*x\s*d?\s*(\d+(?:\.\d+)?)\s*x\s*h?\s*(\d+(?:\.\d+)?)\s*([a-zA-Z]*)/i);
+  const m = raw.match(/(\d+(?:\.\d+)?)\s*[x*]\s*d?\s*(\d+(?:\.\d+)?)\s*[x*]\s*h?\s*(\d+(?:\.\d+)?)\s*([a-zA-Z]*)/i);
   if (!m) return null;
   const unit = (m[4] || "mm").toLowerCase();
   const scale = unit.startsWith("cm") ? 10 : 1;
@@ -440,12 +441,12 @@ export function SizeBlueprint({
           <div className="flex-1 flex flex-wrap items-center justify-between gap-2">
             <div>
               <p className="text-[10px] text-[#6B6B6B] uppercase tracking-wider">
-                {t("ความสูงโต๊ะ (คงที่)", "Desk height (fixed)", "桌面高度（固定）")}
+                {t("ความสูงรวม (คงที่)", "Overall height (fixed)", "总高度（固定）")}
               </p>
               <p className="font-mono font-semibold text-[#1A1A1A] mt-0.5">{Math.round(active.heightMm)} mm</p>
             </div>
             <p className="text-[11px] text-[#6B6B6B] text-right max-w-[55%]">
-              {t("รุ่นนี้ไม่มีมอเตอร์ปรับระดับ ความสูงคงที่ทุกขนาด", "This model isn't motorized — height stays fixed at every size.", "此型号非电动款，所有尺寸的高度均固定。")}
+              {t("รุ่นนี้ไม่มีมอเตอร์ปรับระดับ ความสูงคงที่", "This model isn't motorized — height is fixed.", "此型号非电动款，高度固定。")}
             </p>
           </div>
         </div>

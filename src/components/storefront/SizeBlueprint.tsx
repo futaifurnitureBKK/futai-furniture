@@ -57,6 +57,7 @@ export function SizeBlueprint({
   orientationLabel,
   seats = 1,
   hasPartition = false,
+  cornerDesk = false,
   t,
 }: {
   sizes: BlueprintSize[];
@@ -73,6 +74,12 @@ export function SizeBlueprint({
   // for this product (it's literally a "โต๊ะพาร์ทิชั่น"/partition desk),
   // not shown for product types that don't have one (e.g. a plain desk).
   hasPartition?: boolean;
+  // Real product photos confirm these partition desks are genuinely
+  // L-shaped corner cubicles (curved inner corner, pedestal cabinet) —
+  // not plain rectangles. Draws that shape per seat module instead of a
+  // flat box. Independent of `hasReturn` (the sharp-corner return-wing
+  // layout used by desks with an admin-configured orientation picker).
+  cornerDesk?: boolean;
   t: (th: string, en: string, zh: string) => string;
 }) {
   const [view, setView] = useState<"top" | "front">("top");
@@ -140,6 +147,71 @@ export function SizeBlueprint({
   const moduleWPx = wPx / seatCount;
   const seatCenters = Array.from({ length: seatCount }, (_, i) => leftX + moduleWPx * (i + 0.5));
   const partitionHPx = Math.max(8, dMainPx * 0.07);
+
+  // Curved-corner cubicle shape, per seat module. Proportions (wing depth
+  // ~41%, corner radius ~24% of the module's square-ish envelope) come
+  // from measuring the real DP1420/DP2820 product photos, which show a
+  // back band (where the pedestal cabinet sits) plus a narrower return
+  // wing, with a curved transition at the inside corner where the chair
+  // sits. Modules alternate orientation (mirrored in the left half) so
+  // on a shared 2+ seat desk, both people's open corners face outward
+  // from the center partition, backs to the shared wall — not drawn
+  // front-to-front, which real partition desks never are.
+  const WING_DEPTH_RATIO = 580 / 1420;
+  const CURVE_RADIUS_RATIO = 340 / 1420;
+  const cornerModules =
+    cornerDesk && !hasReturn
+      ? seatCenters.map((_, i) => {
+          const moduleLeftXAbs = leftX + moduleWPx * i;
+          const moduleWidthPx = moduleWPx;
+          const moduleDepthPx = dMainPx;
+          const wingDPx = WING_DEPTH_RATIO * moduleDepthPx;
+          const curveRPx = Math.max(0, Math.min(CURVE_RADIUS_RATIO * moduleDepthPx, moduleWidthPx - wingDPx - 8));
+          const mirrored = seatCount > 1 && i < seatCount / 2;
+          const mapX = (lx: number) => moduleLeftXAbs + (mirrored ? moduleWidthPx - lx : lx);
+          const toY = (ly: number) => TOP_Y + ly;
+
+          const pathD =
+            curveRPx > 2
+              ? `M ${mapX(0)} ${toY(0)} L ${mapX(moduleWidthPx)} ${toY(0)} L ${mapX(moduleWidthPx)} ${toY(wingDPx)} L ${mapX(wingDPx + curveRPx)} ${toY(wingDPx)} Q ${mapX(wingDPx)} ${toY(wingDPx)} ${mapX(wingDPx)} ${toY(wingDPx + curveRPx)} L ${mapX(wingDPx)} ${toY(moduleDepthPx)} L ${mapX(0)} ${toY(moduleDepthPx)} Z`
+              : `M ${mapX(0)} ${toY(0)} L ${mapX(moduleWidthPx)} ${toY(0)} L ${mapX(moduleWidthPx)} ${toY(wingDPx)} L ${mapX(wingDPx)} ${toY(wingDPx)} L ${mapX(wingDPx)} ${toY(moduleDepthPx)} L ${mapX(0)} ${toY(moduleDepthPx)} Z`;
+
+          const pedW = Math.min(360 * pxPerMm, wingDPx * 0.68);
+          const pedXA = mapX(moduleWidthPx - pedW - 6);
+          const pedXB = mapX(moduleWidthPx - 6);
+          const pedestalRect = {
+            x: Math.min(pedXA, pedXB),
+            w: Math.abs(pedXB - pedXA),
+            y: toY(wingDPx * 0.16),
+            h: wingDPx * 0.68,
+          };
+
+          const diagLocal = wingDPx * 0.44;
+          const monitorX = mapX(diagLocal);
+          const monitorY = toY(diagLocal);
+          const mugLocal = diagLocal * 1.7;
+          const mugX = mapX(mugLocal);
+          const mugY = toY(mugLocal);
+          const chairLocal = wingDPx + (moduleWidthPx - wingDPx) * 0.42;
+          const chairX = mapX(chairLocal);
+          const chairY = toY(chairLocal);
+
+          return {
+            pathD,
+            pedestalRect,
+            chairX,
+            chairY,
+            monitorX,
+            monitorY,
+            mugX,
+            mugY,
+            diagAngle: mirrored ? 45 : -45,
+            mirrored,
+            labelX: mapX(14),
+            labelY: toY(moduleDepthPx - 14),
+          };
+        })
+      : [];
 
   // ~120cm clearance on top of the footprint, a generic ergonomic rule of
   // thumb (desk + chair pull-back) — not a spec for this specific product.
@@ -215,12 +287,28 @@ export function SizeBlueprint({
 
             {view === "top" && (
             <>
-            {/* Floor shadow */}
-            <path d={pathD} fill="#1c1917" fillOpacity="0.08" transform="translate(6, 8)" style={{ transition: "d 0.35s ease" }} />
+            {cornerDesk && !hasReturn ? (
+              cornerModules.map((m, i) => (
+                <path key={i} d={m.pathD} fill="#1c1917" fillOpacity="0.08" transform="translate(6, 8)" style={{ transition: "d 0.35s ease" }} />
+              ))
+            ) : (
+              <path d={pathD} fill="#1c1917" fillOpacity="0.08" transform="translate(6, 8)" style={{ transition: "d 0.35s ease" }} />
+            )}
 
             {/* Desk shape */}
-            <path d={pathD} fill="#4b5563" stroke="#1c1917" strokeWidth="2" strokeLinejoin="round" style={{ transition: "d 0.35s ease" }} />
-            <path d={pathD} fill="url(#sb-wood)" style={{ transition: "d 0.35s ease" }} />
+            {cornerDesk && !hasReturn ? (
+              cornerModules.map((m, i) => (
+                <g key={i}>
+                  <path d={m.pathD} fill="#4b5563" stroke="#1c1917" strokeWidth="2" strokeLinejoin="round" style={{ transition: "d 0.35s ease" }} />
+                  <path d={m.pathD} fill="url(#sb-wood)" style={{ transition: "d 0.35s ease" }} />
+                </g>
+              ))
+            ) : (
+              <>
+                <path d={pathD} fill="#4b5563" stroke="#1c1917" strokeWidth="2" strokeLinejoin="round" style={{ transition: "d 0.35s ease" }} />
+                <path d={pathD} fill="url(#sb-wood)" style={{ transition: "d 0.35s ease" }} />
+              </>
+            )}
 
             {/* Partition wall along the back edge — only for real partition
                 desks (hasPartition), never fabricated onto a plain desk */}
@@ -234,7 +322,52 @@ export function SizeBlueprint({
                 <line key={i} x1={x} y1={TOP_Y} x2={x} y2={mainBottomY} stroke="#1c1917" strokeOpacity="0.35" strokeWidth="2.5" />
               ))}
 
-            {seatCenters.map((cx, i) => (
+            {/* Pedestal cabinets + corner-nook chair/monitor/mug — real
+                corner-cubicle furniture, per seat module (confirmed against
+                real product photos), instead of the plain-rectangle layout
+                below used for desks without a confirmed corner shape. */}
+            {cornerDesk && !hasReturn && cornerModules.map((m, i) => (
+              <g key={i}>
+                <rect x={m.pedestalRect.x} y={m.pedestalRect.y} width={m.pedestalRect.w} height={m.pedestalRect.h} rx="2" fill="#374151" stroke="#1c1917" strokeWidth="1.2" />
+                <circle cx={m.mirrored ? m.pedestalRect.x + m.pedestalRect.w - 8 : m.pedestalRect.x + 8} cy={m.pedestalRect.y + 8} r="2.2" fill="#b45309" />
+
+                <g style={{ transition: "transform 0.35s ease" }} transform={`translate(${m.chairX}, ${m.chairY}) rotate(${m.diagAngle})`}>
+                  <ellipse cx="0" cy="8" rx={chairRPx * 1.15} ry={chairRPx * 0.9} fill="#1c1917" fillOpacity="0.06" />
+                  <rect x={-chairRPx} y={-chairRPx * 0.7} width={chairRPx * 2} height={chairRPx * 1.5} rx={chairRPx * 0.4} fill="#ffffff" stroke="#1c1917" strokeWidth="1.6" />
+                  <path
+                    d={`M ${-chairRPx * 0.9},${chairRPx * 0.65} C ${-chairRPx * 0.5},${chairRPx * 1.1} ${chairRPx * 0.5},${chairRPx * 1.1} ${chairRPx * 0.9},${chairRPx * 0.65} L ${chairRPx * 0.85},${chairRPx * 0.95} C ${chairRPx * 0.4},${chairRPx * 1.3} ${-chairRPx * 0.4},${chairRPx * 1.3} ${-chairRPx * 0.85},${chairRPx * 0.95} Z`}
+                    fill="#1c1917"
+                  />
+                  {i === 0 && (
+                    <text x="0" y={chairRPx * 1.75} textAnchor="middle" fontSize="9.5" fontWeight="500" fill="#78716c" transform={`rotate(${-m.diagAngle}, 0, ${chairRPx * 1.75})`}>
+                      {t("เก้าอี้ (สเกลคงที่)", "Chair (fixed scale)", "椅子（固定比例）")}
+                    </text>
+                  )}
+                </g>
+
+                <g style={{ transition: "transform 0.35s ease" }} transform={`translate(${m.monitorX}, ${m.monitorY}) rotate(${m.diagAngle})`}>
+                  <rect x={-monitorWPx / 2.4} y={-6} width={monitorWPx / 1.2} height={12} rx="2" fill="#1c1917" stroke="#57534e" strokeWidth="1" />
+                  {i === 0 && (
+                    <text x="0" y="-12" textAnchor="middle" fontSize="9" fill="#ffffff" fillOpacity="0.85" transform={`rotate(${-m.diagAngle}, 0, -12)`}>
+                      27&quot; {t("จอ", "Monitor", "显示器")}
+                    </text>
+                  )}
+                </g>
+
+                <g transform={`translate(${m.mugX}, ${m.mugY})`}>
+                  <circle cx="0" cy="0" r={mugRPx} fill="#fafaf9" stroke="#1c1917" strokeWidth="1.2" />
+                  <circle cx="0" cy="0" r={mugRPx * 0.68} fill="#78350f" />
+                </g>
+
+                {seatCount > 1 && (
+                  <text x={m.labelX} y={m.labelY} fontSize="10" fontFamily="monospace" fontWeight="700" fill="#ffffff" fillOpacity="0.75">
+                    S{i + 1}
+                  </text>
+                )}
+              </g>
+            ))}
+
+            {!(cornerDesk && !hasReturn) && seatCenters.map((cx, i) => (
               <g key={i}>
                 {/* Chair (fixed scale) */}
                 <g style={{ transition: "transform 0.35s ease" }} transform={`translate(${hasReturn ? mainWorkCenterX : cx}, ${mainBottomY + chairRPx + 18})`}>

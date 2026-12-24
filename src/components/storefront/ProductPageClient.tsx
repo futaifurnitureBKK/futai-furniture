@@ -158,7 +158,12 @@ export function ProductPageClient({
   // "workstation" category, which is specifically these partition desks;
   // elsewhere "ที่นั่ง" in a name (e.g. a 3-seat sofa) doesn't mean "tile this
   // many desk modules", so it's ignored outside that category.
-  const isPartitionDesk = product.category_slug === "workstation";
+  // Narrowed to products actually named "โต๊ะพาร์ทิชั่น" (partition desk),
+  // not every "workstation"-category product — real photos of DP1420/
+  // DP2820 confirm these specific partition desks are curved-corner
+  // cubicles with a pedestal cabinet, which doesn't generalize to every
+  // workstation-category product without the same photo evidence.
+  const isPartitionDesk = product.category_slug === "workstation" && product.name_th.includes("พาร์ทิชั่น");
   const blueprintSeatMatch = isPartitionDesk ? product.name_th.match(/(\d+)\s*ที่นั่ง/) : null;
   const blueprintSeats = blueprintSeatMatch ? parseInt(blueprintSeatMatch[1], 10) : 1;
 
@@ -336,6 +341,7 @@ export function ProductPageClient({
                 side={blueprintSide}
                 seats={blueprintSeats}
                 hasPartition={isPartitionDesk}
+                cornerDesk={isPartitionDesk}
                 orientationLabel={
                   orientationVariants.length > 0
                     ? t(

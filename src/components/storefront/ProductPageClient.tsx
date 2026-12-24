@@ -13,6 +13,7 @@ import {
   X,
   Minus,
   Plus,
+  LayoutGrid,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -467,14 +468,31 @@ export function ProductPageClient({
                     );
                   })}
                 </div>
+                {/* Layout idea, not a real sibling SKU — DP2820-X2 has no
+                    real product data (no SKU, no photo, no price), so this
+                    stays a plain suggestion card, never wired into the real
+                    switcher above or made to look clickable/selectable. */}
                 {product.tags.includes("ซีรีส์พาร์ทิชั่น DP") && (
-                  <p className="text-[11px] text-[#6B6B6B] mt-2">
-                    {t(
-                      "ต้องการ 4 ที่นั่ง? นำ DP2820 สองชุดมาวางชนกันเป็นรูปกากบาทได้ (ไม่ใช่สินค้าชิ้นเดียว)",
-                      "Need 4 seats? Two DP2820 units can be placed cross-wise together (not sold as a single SKU).",
-                      "需要4人位？可将两套DP2820十字形拼接摆放（非单一商品）。"
-                    )}
-                  </p>
+                  <div className="mt-2 p-3 rounded-xl border border-dashed border-[#C9A876]/60 bg-[#FBF8F2] flex items-start gap-3">
+                    <div className="w-8 h-8 rounded-lg bg-white border border-[#E8E5E0] flex items-center justify-center text-[#C9A876] shrink-0">
+                      <LayoutGrid size={14} />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-semibold text-[#1A1A1A]">
+                        {t("แนวคิดจัดวาง: DP2820 × 2 (รูปกากบาท)", "Layout idea: DP2820 ×2 (plus-cluster)", "布局方案：DP2820 ×2（十字形）")}
+                        <span className="ml-1.5 font-normal text-[#6B6B6B]">
+                          {t("· ไม่ใช่สินค้าที่เลือกได้", "· not a selectable product", "· 非可选商品")}
+                        </span>
+                      </p>
+                      <p className="text-[11px] text-[#6B6B6B] mt-0.5">
+                        {t(
+                          "4 ที่นั่ง รองรับทุกทิศทาง — นำ DP2820 สองชุดมาวางชนกันเป็นรูปกากบาท ไม่มี SKU แยก ขอใบเสนอราคาเป็น DP2820 จำนวน 2 ชุด",
+                          "Seats 4 facing every direction by placing two DP2820 units cross-wise. No separate SKU — request a quote for 2× DP2820.",
+                          "4人位全向使用，将两套DP2820十字形拼接摆放。无独立SKU——按2套DP2820报价。"
+                        )}
+                      </p>
+                    </div>
+                  </div>
                 )}
               </div>
             )}

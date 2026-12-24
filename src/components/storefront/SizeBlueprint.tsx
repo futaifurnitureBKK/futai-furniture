@@ -277,6 +277,14 @@ export function SizeBlueprint({
               <pattern id="sb-wood" width="10" height="10" patternUnits="userSpaceOnUse">
                 <line x1="0" y1="5" x2="10" y2="5" stroke="#000" strokeOpacity="0.05" strokeWidth="1" />
               </pattern>
+              {/* Light oak/maple grain — real desktop finish on the
+                  partition desks (DP1420/DP2820), a warmer, lighter tone
+                  than the dark slate fill used for other blueprint desks. */}
+              <pattern id="sb-wood-light" width="16" height="16" patternUnits="userSpaceOnUse">
+                <rect width="16" height="16" fill="#e9d8b4" />
+                <path d="M0,5 Q8,2.5 16,5" stroke="#b08a5a" strokeOpacity="0.32" strokeWidth="1" fill="none" />
+                <path d="M0,11.5 Q8,9 16,11.5" stroke="#b08a5a" strokeOpacity="0.22" strokeWidth="1" fill="none" />
+              </pattern>
               <marker id="sb-arrow-start" viewBox="0 0 10 10" refX="2" refY="5" markerWidth="6" markerHeight="6" orient="auto">
                 <path d="M10,1 L2,5 L10,9" fill="none" stroke="#b45309" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
               </marker>
@@ -299,8 +307,8 @@ export function SizeBlueprint({
             {cornerDesk && !hasReturn ? (
               cornerModules.map((m, i) => (
                 <g key={i}>
-                  <path d={m.pathD} fill="#4b5563" stroke="#1c1917" strokeWidth="2" strokeLinejoin="round" style={{ transition: "d 0.35s ease" }} />
-                  <path d={m.pathD} fill="url(#sb-wood)" style={{ transition: "d 0.35s ease" }} />
+                  <path d={m.pathD} fill="#e9d8b4" stroke="#8c7148" strokeWidth="1.6" strokeLinejoin="round" style={{ transition: "d 0.35s ease" }} />
+                  <path d={m.pathD} fill="url(#sb-wood-light)" style={{ transition: "d 0.35s ease" }} />
                 </g>
               ))
             ) : (
@@ -313,7 +321,7 @@ export function SizeBlueprint({
             {/* Partition wall along the back edge — only for real partition
                 desks (hasPartition), never fabricated onto a plain desk */}
             {hasPartition && (
-              <rect x={leftX} y={TOP_Y} width={wPx} height={partitionHPx} fill="#bae6fd" fillOpacity="0.55" stroke="#0284c7" strokeOpacity="0.6" strokeWidth="1" />
+              <rect x={leftX} y={TOP_Y} width={wPx} height={partitionHPx} fill="#e6edf2" fillOpacity="0.85" stroke="#9fb4c2" strokeWidth="1.2" />
             )}
 
             {/* Divider walls between seat modules (2+ seat partition desks).
@@ -330,8 +338,8 @@ export function SizeBlueprint({
                   y1={TOP_Y}
                   x2={x}
                   y2={cornerDesk && !hasReturn ? TOP_Y + WING_DEPTH_RATIO * dMainPx : mainBottomY}
-                  stroke="#1c1917"
-                  strokeOpacity="0.35"
+                  stroke={cornerDesk && !hasReturn ? "#8c7148" : "#1c1917"}
+                  strokeOpacity={cornerDesk && !hasReturn ? 0.45 : 0.35}
                   strokeWidth="2.5"
                 />
               ))}
@@ -342,15 +350,15 @@ export function SizeBlueprint({
                 below used for desks without a confirmed corner shape. */}
             {cornerDesk && !hasReturn && cornerModules.map((m, i) => (
               <g key={i}>
-                <rect x={m.pedestalRect.x} y={m.pedestalRect.y} width={m.pedestalRect.w} height={m.pedestalRect.h} rx="2" fill="#374151" stroke="#1c1917" strokeWidth="1.2" />
-                <circle cx={m.mirrored ? m.pedestalRect.x + m.pedestalRect.w - 8 : m.pedestalRect.x + 8} cy={m.pedestalRect.y + 8} r="2.2" fill="#b45309" />
+                <rect x={m.pedestalRect.x} y={m.pedestalRect.y} width={m.pedestalRect.w} height={m.pedestalRect.h} rx="4" fill="#e3e0d8" stroke="#a39b8b" strokeWidth="1.2" />
+                <circle cx={m.mirrored ? m.pedestalRect.x + m.pedestalRect.w - 8 : m.pedestalRect.x + 8} cy={m.pedestalRect.y + 8} r="2" fill="#9c8762" />
 
                 <g style={{ transition: "transform 0.35s ease" }} transform={`translate(${m.chairX}, ${m.chairY}) rotate(${m.diagAngle})`}>
-                  <ellipse cx="0" cy="8" rx={chairRPx * 1.15} ry={chairRPx * 0.9} fill="#1c1917" fillOpacity="0.06" />
-                  <rect x={-chairRPx} y={-chairRPx * 0.7} width={chairRPx * 2} height={chairRPx * 1.5} rx={chairRPx * 0.4} fill="#ffffff" stroke="#1c1917" strokeWidth="1.6" />
+                  <ellipse cx="0" cy="8" rx={chairRPx * 1.15} ry={chairRPx * 0.9} fill="#1c1917" fillOpacity="0.05" />
+                  <rect x={-chairRPx} y={-chairRPx * 0.7} width={chairRPx * 2} height={chairRPx * 1.5} rx={chairRPx * 0.4} fill="#ffffff" stroke="#44403c" strokeWidth="1.4" />
                   <path
                     d={`M ${-chairRPx * 0.9},${chairRPx * 0.65} C ${-chairRPx * 0.5},${chairRPx * 1.1} ${chairRPx * 0.5},${chairRPx * 1.1} ${chairRPx * 0.9},${chairRPx * 0.65} L ${chairRPx * 0.85},${chairRPx * 0.95} C ${chairRPx * 0.4},${chairRPx * 1.3} ${-chairRPx * 0.4},${chairRPx * 1.3} ${-chairRPx * 0.85},${chairRPx * 0.95} Z`}
-                    fill="#1c1917"
+                    fill="#44403c"
                   />
                   {i === 0 && (
                     <text x="0" y={chairRPx * 1.75} textAnchor="middle" fontSize="9.5" fontWeight="500" fill="#78716c" transform={`rotate(${-m.diagAngle}, 0, ${chairRPx * 1.75})`}>
@@ -360,16 +368,17 @@ export function SizeBlueprint({
                 </g>
 
                 <g style={{ transition: "transform 0.35s ease" }} transform={`translate(${m.monitorX}, ${m.monitorY}) rotate(${m.diagAngle})`}>
-                  <rect x={-monitorWPx / 2.4} y={-6} width={monitorWPx / 1.2} height={12} rx="2" fill="#1c1917" stroke="#57534e" strokeWidth="1" />
+                  <rect x={-monitorWPx / 2.4} y={-6} width={monitorWPx / 1.2} height={12} rx="2" fill="#f4f3ef" stroke="#44403c" strokeWidth="1.3" />
+                  <rect x={-monitorWPx / 2.4 + 2} y={-4} width={monitorWPx / 1.2 - 4} height={8} rx="1" fill="#44403c" fillOpacity="0.82" />
                   {i === 0 && (
-                    <text x="0" y="-12" textAnchor="middle" fontSize="9" fill="#ffffff" fillOpacity="0.85" transform={`rotate(${-m.diagAngle}, 0, -12)`}>
+                    <text x="0" y="-12" textAnchor="middle" fontSize="9" fill="#57534e" transform={`rotate(${-m.diagAngle}, 0, -12)`}>
                       27&quot; {t("จอ", "Monitor", "显示器")}
                     </text>
                   )}
                 </g>
 
                 <g transform={`translate(${m.mugX}, ${m.mugY})`}>
-                  <circle cx="0" cy="0" r={mugRPx} fill="#fafaf9" stroke="#1c1917" strokeWidth="1.2" />
+                  <circle cx="0" cy="0" r={mugRPx} fill="#fafaf9" stroke="#44403c" strokeWidth="1.1" />
                   <circle cx="0" cy="0" r={mugRPx * 0.68} fill="#78350f" />
                 </g>
 

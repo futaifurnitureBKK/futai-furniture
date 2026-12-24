@@ -316,10 +316,24 @@ export function SizeBlueprint({
               <rect x={leftX} y={TOP_Y} width={wPx} height={partitionHPx} fill="#bae6fd" fillOpacity="0.55" stroke="#0284c7" strokeOpacity="0.6" strokeWidth="1" />
             )}
 
-            {/* Divider walls between seat modules (2+ seat partition desks) */}
+            {/* Divider walls between seat modules (2+ seat partition desks).
+                Corner-desk modules are L-shaped (only the back band spans
+                the full module depth — the return wing is narrower), so the
+                divider there only runs as deep as the back band actually
+                is; a full-depth line would stick out past the desk outline
+                into the open corner nook where there's no desk at all. */}
             {seatCount > 1 &&
               Array.from({ length: seatCount - 1 }, (_, i) => leftX + moduleWPx * (i + 1)).map((x, i) => (
-                <line key={i} x1={x} y1={TOP_Y} x2={x} y2={mainBottomY} stroke="#1c1917" strokeOpacity="0.35" strokeWidth="2.5" />
+                <line
+                  key={i}
+                  x1={x}
+                  y1={TOP_Y}
+                  x2={x}
+                  y2={cornerDesk && !hasReturn ? TOP_Y + WING_DEPTH_RATIO * dMainPx : mainBottomY}
+                  stroke="#1c1917"
+                  strokeOpacity="0.35"
+                  strokeWidth="2.5"
+                />
               ))}
 
             {/* Pedestal cabinets + corner-nook chair/monitor/mug — real

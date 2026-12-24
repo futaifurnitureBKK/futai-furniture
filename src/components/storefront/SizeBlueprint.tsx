@@ -153,10 +153,12 @@ export function SizeBlueprint({
   // from measuring the real DP1420/DP2820 product photos, which show a
   // back band (where the pedestal cabinet sits) plus a narrower return
   // wing, with a curved transition at the inside corner where the chair
-  // sits. Modules alternate orientation (mirrored in the left half) so
-  // on a shared 2+ seat desk, both people's open corners face outward
-  // from the center partition, backs to the shared wall — not drawn
-  // front-to-front, which real partition desks never are.
+  // sits. Modules alternate orientation (mirrored in the right half) so
+  // on a shared 2+ seat desk, both people's cabinets and chairs land next
+  // to the shared center partition — the whole point of a "โต๊ะพาร์ทิชั่น"
+  // is two people sitting across from each other, divided by that
+  // partition — with each return wing extending outward into open room
+  // space instead of toward the other person's side.
   const WING_DEPTH_RATIO = 580 / 1420;
   const CURVE_RADIUS_RATIO = 340 / 1420;
   const cornerModules =
@@ -167,7 +169,7 @@ export function SizeBlueprint({
           const moduleDepthPx = dMainPx;
           const wingDPx = WING_DEPTH_RATIO * moduleDepthPx;
           const curveRPx = Math.max(0, Math.min(CURVE_RADIUS_RATIO * moduleDepthPx, moduleWidthPx - wingDPx - 8));
-          const mirrored = seatCount > 1 && i < seatCount / 2;
+          const mirrored = seatCount > 1 && i >= seatCount / 2;
           const mapX = (lx: number) => moduleLeftXAbs + (mirrored ? moduleWidthPx - lx : lx);
           const toY = (ly: number) => TOP_Y + ly;
 
@@ -325,11 +327,11 @@ export function SizeBlueprint({
             )}
 
             {/* Divider walls between seat modules (2+ seat partition desks).
-                Corner-desk modules are L-shaped (only the back band spans
-                the full module depth — the return wing is narrower), so the
-                divider there only runs as deep as the back band actually
-                is; a full-depth line would stick out past the desk outline
-                into the open corner nook where there's no desk at all. */}
+                On a corner desk, each pair of modules puts its cabinets and
+                chairs next to this shared boundary (facing each other,
+                divided by the partition — the point of a "พาร์ทิชั่น" desk),
+                so a full-depth line here is the real partition wall itself,
+                not an overshoot past the desk outline. */}
             {seatCount > 1 &&
               Array.from({ length: seatCount - 1 }, (_, i) => leftX + moduleWPx * (i + 1)).map((x, i) => (
                 <line
@@ -337,7 +339,7 @@ export function SizeBlueprint({
                   x1={x}
                   y1={TOP_Y}
                   x2={x}
-                  y2={cornerDesk && !hasReturn ? TOP_Y + WING_DEPTH_RATIO * dMainPx : mainBottomY}
+                  y2={mainBottomY}
                   stroke={cornerDesk && !hasReturn ? "#8c7148" : "#1c1917"}
                   strokeOpacity={cornerDesk && !hasReturn ? 0.45 : 0.35}
                   strokeWidth="2.5"

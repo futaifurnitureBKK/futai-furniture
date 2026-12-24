@@ -55,6 +55,8 @@ export function SizeBlueprint({
   hasReturn,
   side,
   orientationLabel,
+  seats = 1,
+  hasPartition = false,
   t,
 }: {
   sizes: BlueprintSize[];
@@ -62,6 +64,15 @@ export function SizeBlueprint({
   hasReturn: boolean;
   side: "left" | "right";
   orientationLabel?: string;
+  // Real seat count (parsed from the product's own name, e.g. "2 ที่นั่ง") —
+  // a shared partition desk's width is split into this many identical
+  // work modules instead of drawing just one person's setup on the whole
+  // footprint, which would misrepresent a 2+ seat product as a 1-seat one.
+  seats?: number;
+  // Whether to draw the partition-wall strip along the back edge — real
+  // for this product (it's literally a "โต๊ะพาร์ทิชั่น"/partition desk),
+  // not shown for product types that don't have one (e.g. a plain desk).
+  hasPartition?: boolean;
   t: (th: string, en: string, zh: string) => string;
 }) {
   const [view, setView] = useState<"top" | "front">("top");
@@ -122,6 +133,13 @@ export function SizeBlueprint({
   const chairRPx = CHAIR_R * pxPerMm;
   const mugRPx = MUG_R * pxPerMm;
   const mugX = isRight ? leftX + chairRPx * 1.4 : rightX - chairRPx * 1.4;
+
+  // Multi-seat partition desks only — never combined with the L-shaped
+  // return layout above, which is its own single-seat case.
+  const seatCount = hasReturn ? 1 : Math.max(1, Math.min(Math.round(seats), 6));
+  const moduleWPx = wPx / seatCount;
+  const seatCenters = Array.from({ length: seatCount }, (_, i) => leftX + moduleWPx * (i + 0.5));
+  const partitionHPx = Math.max(8, dMainPx * 0.07);
 
   // ~120cm clearance on top of the footprint, a generic ergonomic rule of
   // thumb (desk + chair pull-back) — not a spec for this specific product.
@@ -204,34 +222,64 @@ export function SizeBlueprint({
             <path d={pathD} fill="#4b5563" stroke="#1c1917" strokeWidth="2" strokeLinejoin="round" style={{ transition: "d 0.35s ease" }} />
             <path d={pathD} fill="url(#sb-wood)" style={{ transition: "d 0.35s ease" }} />
 
-            {/* Chair (fixed scale) */}
-            <g style={{ transition: "transform 0.35s ease" }} transform={`translate(${mainWorkCenterX}, ${mainBottomY + chairRPx + 18})`}>
-              <ellipse cx="0" cy="8" rx={chairRPx * 1.15} ry={chairRPx * 0.9} fill="#1c1917" fillOpacity="0.06" />
-              <rect x={-chairRPx} y={-chairRPx * 0.7} width={chairRPx * 2} height={chairRPx * 1.5} rx={chairRPx * 0.4} fill="#ffffff" stroke="#1c1917" strokeWidth="1.6" />
-              <path
-                d={`M ${-chairRPx * 0.9},${chairRPx * 0.65} C ${-chairRPx * 0.5},${chairRPx * 1.1} ${chairRPx * 0.5},${chairRPx * 1.1} ${chairRPx * 0.9},${chairRPx * 0.65} L ${chairRPx * 0.85},${chairRPx * 0.95} C ${chairRPx * 0.4},${chairRPx * 1.3} ${-chairRPx * 0.4},${chairRPx * 1.3} ${-chairRPx * 0.85},${chairRPx * 0.95} Z`}
-                fill="#1c1917"
-              />
-              <text x="0" y={chairRPx * 1.75} textAnchor="middle" fontSize="9.5" fontWeight="500" fill="#78716c">
-                {t("เก้าอี้ (สเกลคงที่)", "Chair (fixed scale)", "椅子（固定比例）")}
-              </text>
-            </g>
+            {/* Partition wall along the back edge — only for real partition
+                desks (hasPartition), never fabricated onto a plain desk */}
+            {hasPartition && (
+              <rect x={leftX} y={TOP_Y} width={wPx} height={partitionHPx} fill="#bae6fd" fillOpacity="0.55" stroke="#0284c7" strokeOpacity="0.6" strokeWidth="1" />
+            )}
 
-            {/* Monitor + keyboard + mouse (fixed scale) */}
-            <g style={{ transition: "transform 0.35s ease" }} transform={`translate(${mainWorkCenterX}, ${TOP_Y + dMainPx * 0.4})`}>
-              <rect x={-monitorWPx / 2} y={-6} width={monitorWPx} height={12} rx="2" fill="#1c1917" stroke="#57534e" strokeWidth="1" />
-              <text x="0" y="-12" textAnchor="middle" fontSize="9" fill="#ffffff" fillOpacity="0.85">
-                27&quot; {t("จอ", "Monitor", "显示器")}
-              </text>
-              <rect x={-keyboardWPx / 2} y={14} width={keyboardWPx} height={keyboardDPx} rx="2" fill="#fafaf9" stroke="#1c1917" strokeWidth="1.2" />
-              <rect x={keyboardWPx / 2 + 10} y={16} width={keyboardDPx * 0.6} height={keyboardDPx * 0.85} rx={keyboardDPx * 0.3} fill="#fafaf9" stroke="#1c1917" strokeWidth="1.2" />
-            </g>
+            {/* Divider walls between seat modules (2+ seat partition desks) */}
+            {seatCount > 1 &&
+              Array.from({ length: seatCount - 1 }, (_, i) => leftX + moduleWPx * (i + 1)).map((x, i) => (
+                <line key={i} x1={x} y1={TOP_Y} x2={x} y2={mainBottomY} stroke="#1c1917" strokeOpacity="0.35" strokeWidth="2.5" />
+              ))}
 
-            {/* Mug (fixed scale) */}
-            <g style={{ transition: "transform 0.35s ease" }} transform={`translate(${mugX}, ${TOP_Y + dMainPx * 0.65})`}>
-              <circle cx="0" cy="0" r={mugRPx} fill="#fafaf9" stroke="#1c1917" strokeWidth="1.2" />
-              <circle cx="0" cy="0" r={mugRPx * 0.68} fill="#78350f" />
-            </g>
+            {seatCenters.map((cx, i) => (
+              <g key={i}>
+                {/* Chair (fixed scale) */}
+                <g style={{ transition: "transform 0.35s ease" }} transform={`translate(${hasReturn ? mainWorkCenterX : cx}, ${mainBottomY + chairRPx + 18})`}>
+                  <ellipse cx="0" cy="8" rx={chairRPx * 1.15} ry={chairRPx * 0.9} fill="#1c1917" fillOpacity="0.06" />
+                  <rect x={-chairRPx} y={-chairRPx * 0.7} width={chairRPx * 2} height={chairRPx * 1.5} rx={chairRPx * 0.4} fill="#ffffff" stroke="#1c1917" strokeWidth="1.6" />
+                  <path
+                    d={`M ${-chairRPx * 0.9},${chairRPx * 0.65} C ${-chairRPx * 0.5},${chairRPx * 1.1} ${chairRPx * 0.5},${chairRPx * 1.1} ${chairRPx * 0.9},${chairRPx * 0.65} L ${chairRPx * 0.85},${chairRPx * 0.95} C ${chairRPx * 0.4},${chairRPx * 1.3} ${-chairRPx * 0.4},${chairRPx * 1.3} ${-chairRPx * 0.85},${chairRPx * 0.95} Z`}
+                    fill="#1c1917"
+                  />
+                  {i === 0 && (
+                    <text x="0" y={chairRPx * 1.75} textAnchor="middle" fontSize="9.5" fontWeight="500" fill="#78716c">
+                      {t("เก้าอี้ (สเกลคงที่)", "Chair (fixed scale)", "椅子（固定比例）")}
+                    </text>
+                  )}
+                </g>
+
+                {/* Monitor + keyboard + mouse (fixed scale) */}
+                <g style={{ transition: "transform 0.35s ease" }} transform={`translate(${hasReturn ? mainWorkCenterX : cx}, ${TOP_Y + dMainPx * 0.4})`}>
+                  <rect x={-monitorWPx / 2} y={-6} width={monitorWPx} height={12} rx="2" fill="#1c1917" stroke="#57534e" strokeWidth="1" />
+                  {i === 0 && (
+                    <text x="0" y="-12" textAnchor="middle" fontSize="9" fill="#ffffff" fillOpacity="0.85">
+                      27&quot; {t("จอ", "Monitor", "显示器")}
+                    </text>
+                  )}
+                  <rect x={-keyboardWPx / 2} y={14} width={keyboardWPx} height={keyboardDPx} rx="2" fill="#fafaf9" stroke="#1c1917" strokeWidth="1.2" />
+                  <rect x={keyboardWPx / 2 + 10} y={16} width={keyboardDPx * 0.6} height={keyboardDPx * 0.85} rx={keyboardDPx * 0.3} fill="#fafaf9" stroke="#1c1917" strokeWidth="1.2" />
+                </g>
+
+                {/* Mug (fixed scale) */}
+                <g
+                  style={{ transition: "transform 0.35s ease" }}
+                  transform={`translate(${hasReturn ? mugX : cx + chairRPx * (isRight ? 1.4 : -1.4)}, ${TOP_Y + dMainPx * 0.65})`}
+                >
+                  <circle cx="0" cy="0" r={mugRPx} fill="#fafaf9" stroke="#1c1917" strokeWidth="1.2" />
+                  <circle cx="0" cy="0" r={mugRPx * 0.68} fill="#78350f" />
+                </g>
+
+                {/* Module label (2+ seats only, matches each module's own work area) */}
+                {seatCount > 1 && (
+                  <text x={cx - moduleWPx / 2 + 14} y={mainBottomY - 12} fontSize="10" fontFamily="monospace" fontWeight="700" fill="#ffffff" fillOpacity="0.75">
+                    S{i + 1}
+                  </text>
+                )}
+              </g>
+            ))}
 
             {/* Return cabinet label */}
             {hasReturn && (

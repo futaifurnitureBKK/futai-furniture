@@ -151,6 +151,16 @@ export function ProductPageClient({
     /ซ้าย|left/i.test(orientationVariants[activeOrientation]?.label_th ?? orientationVariants[activeOrientation]?.label_en ?? "")
       ? "left"
       : "right";
+  // Real seat count straight from the product's own Thai name (e.g.
+  // "โต๊ะพาร์ทิชั่น 2 ที่นั่ง" → 2) — not fabricated, just read off data that's
+  // already there — so a shared desk draws one work module per seat instead
+  // of misrepresenting a 2+ seat desk as a single-seat one. Scoped to the
+  // "workstation" category, which is specifically these partition desks;
+  // elsewhere "ที่นั่ง" in a name (e.g. a 3-seat sofa) doesn't mean "tile this
+  // many desk modules", so it's ignored outside that category.
+  const isPartitionDesk = product.category_slug === "workstation";
+  const blueprintSeatMatch = isPartitionDesk ? product.name_th.match(/(\d+)\s*ที่นั่ง/) : null;
+  const blueprintSeats = blueprintSeatMatch ? parseInt(blueprintSeatMatch[1], 10) : 1;
 
   // Real sibling products (e.g. DP1420/DP2820 — same desk, different sizes,
   // each its own SKU/page) tagged by an admin as the same family. Sorted by
@@ -324,6 +334,8 @@ export function ProductPageClient({
                 activeIndex={blueprintSizeIndex}
                 hasReturn={orientationVariants.length > 0}
                 side={blueprintSide}
+                seats={blueprintSeats}
+                hasPartition={isPartitionDesk}
                 orientationLabel={
                   orientationVariants.length > 0
                     ? t(

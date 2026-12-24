@@ -68,12 +68,25 @@ export function SizeBlueprint({
   const active = sizes[activeIndex] ?? sizes[0];
   if (!active) return null;
   const maxWidthMm = Math.max(...sizes.map((s) => s.widthMm));
+  const maxDepthMm = Math.max(...sizes.map((s) => s.depthMm));
+  const maxHeightMm = Math.max(...sizes.map((s) => s.heightMm));
 
   const VIEW_W = 640;
-  const VIEW_H = 420;
   const TOP_Y = 100;
   const CENTER_X = VIEW_W / 2;
   const pxPerMm = (VIEW_W * 0.74) / maxWidthMm;
+
+  // The canvas height is derived from content, not a fixed constant: most
+  // desks are wide and shallow (width drives the scale, depth/height leave
+  // plenty of headroom in a 420-tall box), but some real products are as
+  // deep or as tall as they are wide (e.g. a square partition desk) — a
+  // fixed height would silently clip the chair (top view) or the desk itself
+  // off the top of the canvas (front view) for those. Take whichever of the
+  // two views needs the most room, so switching views never clips either.
+  const chairRPxForSizing = CHAIR_R * pxPerMm;
+  const topViewNeededH = TOP_Y + maxDepthMm * pxPerMm + chairRPxForSizing * 2.75 + 28;
+  const frontViewNeededH = MONITOR_W * pxPerMm * 0.42 + 60 + maxHeightMm * pxPerMm + 20;
+  const VIEW_H = Math.max(420, topViewNeededH, frontViewNeededH);
 
   const wPx = active.widthMm * pxPerMm;
   const mainDepthMm = hasReturn ? Math.min(active.depthMm, active.widthMm * 0.45) : active.depthMm;
@@ -119,7 +132,7 @@ export function SizeBlueprint({
   // Front elevation — true-scale side-on view at the product's real height.
   // There's no slider: this product's height is fixed (not motorized), so
   // showing one would misrepresent it. We just draw it from the front instead.
-  const FLOOR_Y = 330;
+  const FLOOR_Y = VIEW_H - 20;
   const deskHeightPx = active.heightMm * pxPerMm;
   const topThickPx = 14;
   const deskTopY = FLOOR_Y - deskHeightPx;

@@ -216,82 +216,75 @@ export function SizeBlueprint({
       : [];
 
   // Two-seat partition desks (DP2820) are not two mirrored L-corner
-  // modules — the reference layout is a single continuous desktop: a
-  // full-width back band (pedestal cabinets at the outer corners, the
-  // partition strip along the top), narrowing into a shared center
-  // "waist" where the partition divider runs, then flaring back out to
-  // near-full width at the front into two broad bays where the chairs
-  // sit centered and facing forward (not diagonal, not at the outer
-  // corners). This replaces cornerModules for the seatCount===2 case
-  // only; single-seat (DP1420) keeps its existing L-corner shape above.
+  // modules — checked directly against the reference mockup screenshot,
+  // the real layout is: a full-width shared back band (pedestal cabinets
+  // at the outer corners, partition strip along the top), which steps
+  // down — via a short rounded fillet, not a long taper — into a single
+  // narrow center "stem" shared by both desktops that runs straight to
+  // the front edge (it does NOT flare back out). The stem's divider line
+  // is the partition between the two people. Each chair sits in the open
+  // floor space beside the stem (outside the desk footprint entirely,
+  // roughly below its own pedestal cabinet), not centered under it.
+  // Replaces cornerModules for the seatCount===2 case only; single-seat
+  // (DP1420) keeps its existing L-corner shape above.
   const isTwoSeatHourglass = cornerDesk && !hasReturn && seatCount === 2;
   const hourglass = isTwoSeatHourglass
     ? (() => {
         const y0 = TOP_Y;
-        const y1 = TOP_Y + dMainPx * 0.3;
-        const y2 = TOP_Y + dMainPx * 0.52;
-        const y3 = TOP_Y + dMainPx * 0.74;
+        const y1 = TOP_Y + dMainPx * 0.36; // bottom of the full-width back band
+        const y2 = TOP_Y + dMainPx * 0.42; // stem reaches its final (narrow) width
         const y4 = mainBottomY;
-        const halfWaist = wPx * 0.19;
-        const halfFront = wPx * 0.46;
-        const lWaist = CENTER_X - halfWaist;
-        const rWaist = CENTER_X + halfWaist;
-        const lFront = CENTER_X - halfFront;
-        const rFront = CENTER_X + halfFront;
-        // Corner-anchored (not chord-midpoint) control points: a midpoint
-        // control collapses a quadratic curve back into a straight line
-        // (it sits exactly on the chord), which flattened the waist into
-        // a sharp wedge-point on the first render instead of a visible
-        // hourglass band. Anchoring each control point at the wide-side
-        // corner keeps the curve hugging that wide edge before swinging
-        // in/out, producing a real "shoulder" curve on each transition.
+        const halfStem = wPx * 0.205;
+        const stemLeft = CENTER_X - halfStem;
+        const stemRight = CENTER_X + halfStem;
+        // Corner-anchored control points (not chord-midpoints — a midpoint
+        // control sits exactly on the chord and renders as a straight
+        // line) approximate a quarter-round fillet rounding the inside
+        // corner where the back band steps down to the stem's width.
         const neckLCtrl = { x: leftX, y: y2 };
         const neckRCtrl = { x: rightX, y: y2 };
-        const flareLCtrl = { x: lFront, y: y3 };
-        const flareRCtrl = { x: rFront, y: y3 };
 
         const pathD =
           `M ${leftX} ${y0} ` +
           `L ${leftX} ${y1} ` +
-          `Q ${neckLCtrl.x} ${neckLCtrl.y} ${lWaist} ${y2} ` +
-          `L ${lWaist} ${y3} ` +
-          `Q ${flareLCtrl.x} ${flareLCtrl.y} ${lFront} ${y4} ` +
-          `L ${rFront} ${y4} ` +
-          `Q ${flareRCtrl.x} ${flareRCtrl.y} ${rWaist} ${y3} ` +
-          `L ${rWaist} ${y2} ` +
+          `Q ${neckLCtrl.x} ${neckLCtrl.y} ${stemLeft} ${y2} ` +
+          `L ${stemLeft} ${y4} ` +
+          `L ${stemRight} ${y4} ` +
+          `L ${stemRight} ${y2} ` +
           `Q ${neckRCtrl.x} ${neckRCtrl.y} ${rightX} ${y1} ` +
           `L ${rightX} ${y0} Z`;
 
         const pedW = Math.min(300 * pxPerMm, wPx * 0.15);
-        const pedH = (y1 - y0) * 0.72;
-        const pedY = y0 + (y1 - y0) * 0.18;
+        const pedH = (y1 - y0) * 0.85;
+        const pedY = y0 + (y1 - y0) * 0.08;
         const pedestalRects = [
           { x: leftX + wPx * 0.045, w: pedW, y: pedY, h: pedH },
           { x: rightX - wPx * 0.045 - pedW, w: pedW, y: pedY, h: pedH },
         ];
 
-        const monitorY = y1 + (y2 - y1) * 0.42;
-        const seatXs = [leftX + wPx * 0.27, leftX + wPx * 0.73];
-        const chairY = y3 + (y4 - y3) * 0.62;
+        const monitorY = y0 + (y1 - y0) * 0.55;
+        const monitorXs = [leftX + wPx * 0.4, leftX + wPx * 0.6];
+        const chairXs = [leftX + wPx * 0.17, leftX + wPx * 0.83];
+        const chairY = y1 + (y4 - y1) * 0.45;
 
         return {
           pathD,
           pedestalRects,
           monitors: [
-            { x: seatXs[0], y: monitorY, angle: -22 },
-            { x: seatXs[1], y: monitorY, angle: 22 },
+            { x: monitorXs[0], y: monitorY, angle: -48 },
+            { x: monitorXs[1], y: monitorY, angle: 48 },
           ],
           chairs: [
-            { x: seatXs[0], y: chairY },
-            { x: seatXs[1], y: chairY },
+            { x: chairXs[0], y: chairY },
+            { x: chairXs[1], y: chairY },
           ],
           mugs: [
-            { x: seatXs[0] - chairRPx * 1.8, y: chairY - chairRPx * 0.2 },
-            { x: seatXs[1] + chairRPx * 1.8, y: chairY - chairRPx * 0.2 },
+            { x: chairXs[0] - chairRPx * 1.8, y: chairY - chairRPx * 0.2 },
+            { x: chairXs[1] + chairRPx * 1.8, y: chairY - chairRPx * 0.2 },
           ],
           dividerY1: y0,
-          dividerY2: y3,
-          labelY: y3 - 10,
+          dividerY2: y4,
+          labelY: y4 - 14,
         };
       })()
     : null;

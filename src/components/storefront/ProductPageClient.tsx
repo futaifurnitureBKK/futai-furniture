@@ -28,6 +28,7 @@ import { toast } from "sonner";
 import type { Category, Product } from "@/types";
 import type { ProductPageContent } from "@/lib/products";
 import { SizeBlueprint, parseSizeDims, mmToFeetInches } from "@/components/storefront/SizeBlueprint";
+import { ConceptCrossBlueprint } from "@/components/storefront/ConceptCrossBlueprint";
 
 function GalleryThumb({
   src,
@@ -99,6 +100,11 @@ export function ProductPageClient({
   const [activeSizeVariant, setActiveSizeVariant] = useState(0); // which photographed size variant is shown
   const [activeSize, setActiveSize] = useState(0); // which of several listed sizes is highlighted (no-photo fallback)
   const [galleryMode, setGalleryMode] = useState<"photo" | "blueprint">("photo"); // swaps the main image for the size blueprint diagram
+  // Shows the illustrative DP2820 x2 cross-cluster layout in place of the
+  // real blueprint. Purely a visual idea — DP2820-X2 has no real SKU,
+  // photo, or price, so this never touches the family switcher or the
+  // real product's own blueprint/quote data.
+  const [showConceptCross, setShowConceptCross] = useState(false);
   const [qty, setQty] = useState(1);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [showStickyBar, setShowStickyBar] = useState(false);
@@ -316,7 +322,10 @@ export function ProductPageClient({
               <div className="inline-flex p-0.5 rounded-full bg-[#E8E5E0]">
                 <button
                   type="button"
-                  onClick={() => setGalleryMode("photo")}
+                  onClick={() => {
+                    setGalleryMode("photo");
+                    setShowConceptCross(false);
+                  }}
                   className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-colors ${
                     galleryMode === "photo" ? "bg-[#1A1A1A] text-white" : "text-[#6B6B6B] hover:text-[#1A1A1A]"
                   }`}
@@ -325,16 +334,21 @@ export function ProductPageClient({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setGalleryMode("blueprint")}
+                  onClick={() => {
+                    setGalleryMode("blueprint");
+                    setShowConceptCross(false);
+                  }}
                   className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-colors ${
-                    galleryMode === "blueprint" ? "bg-[#1A1A1A] text-white" : "text-[#6B6B6B] hover:text-[#1A1A1A]"
+                    galleryMode === "blueprint" && !showConceptCross ? "bg-[#1A1A1A] text-white" : "text-[#6B6B6B] hover:text-[#1A1A1A]"
                   }`}
                 >
                   {t("แผนผังขนาด", "Blueprint", "尺寸图")}
                 </button>
               </div>
             )}
-            {galleryMode === "blueprint" && showSizeBlueprint ? (
+            {galleryMode === "blueprint" && showSizeBlueprint && showConceptCross ? (
+              <ConceptCrossBlueprint onBack={() => setShowConceptCross(false)} t={t} />
+            ) : galleryMode === "blueprint" && showSizeBlueprint ? (
               <SizeBlueprint
                 sizes={blueprintSizes}
                 activeIndex={blueprintSizeIndex}
@@ -469,11 +483,25 @@ export function ProductPageClient({
                   })}
                 </div>
                 {/* Layout idea, not a real sibling SKU — DP2820-X2 has no
-                    real product data (no SKU, no photo, no price), so this
-                    stays a plain suggestion card, never wired into the real
-                    switcher above or made to look clickable/selectable. */}
+                    real product data (no SKU, no photo, no price). Clicking
+                    it previews an illustrative diagram in the blueprint
+                    panel (so it behaves like the reference mockup's 3rd
+                    option), but it never becomes a Link, never gets its own
+                    SKU/price, and never joins the real family switcher
+                    above — those stay tied to real catalog products only. */}
                 {product.tags.includes("ซีรีส์พาร์ทิชั่น DP") && (
-                  <div className="mt-2 p-3 rounded-xl border border-dashed border-[#C9A876]/60 bg-[#FBF8F2] flex items-start gap-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setGalleryMode("blueprint");
+                      setShowConceptCross(true);
+                    }}
+                    className={`mt-2 w-full text-left p-3 rounded-xl border border-dashed flex items-start gap-3 transition-colors ${
+                      showConceptCross
+                        ? "border-[#C9A876] bg-[#F7EFDD]"
+                        : "border-[#C9A876]/60 bg-[#FBF8F2] hover:border-[#C9A876]"
+                    }`}
+                  >
                     <div className="w-8 h-8 rounded-lg bg-white border border-[#E8E5E0] flex items-center justify-center text-[#C9A876] shrink-0">
                       <LayoutGrid size={14} />
                     </div>
@@ -481,7 +509,9 @@ export function ProductPageClient({
                       <p className="text-[11px] font-semibold text-[#1A1A1A]">
                         {t("แนวคิดจัดวาง: DP2820 × 2 (รูปกากบาท)", "Layout idea: DP2820 ×2 (plus-cluster)", "布局方案：DP2820 ×2（十字形）")}
                         <span className="ml-1.5 font-normal text-[#6B6B6B]">
-                          {t("· ไม่ใช่สินค้าที่เลือกได้", "· not a selectable product", "· 非可选商品")}
+                          {showConceptCross
+                            ? t("· กำลังดูตัวอย่าง", "· previewing", "· 预览中")
+                            : t("· ดูตัวอย่าง (ไม่ใช่สินค้าจริง)", "· tap to preview (not a real product)", "· 点击预览（非真实商品）")}
                         </span>
                       </p>
                       <p className="text-[11px] text-[#6B6B6B] mt-0.5">
@@ -492,7 +522,7 @@ export function ProductPageClient({
                         )}
                       </p>
                     </div>
-                  </div>
+                  </button>
                 )}
               </div>
             )}

@@ -105,6 +105,11 @@ export function ProductPageClient({
   // photo, or price, so this never touches the family switcher or the
   // real product's own blueprint/quote data.
   const [showConceptCross, setShowConceptCross] = useState(false);
+  // The concept-preview card sits well below the gallery (it's part of the
+  // product info column), so on mobile especially, tapping it would update
+  // the blueprint above with no visible change in the viewport unless we
+  // scroll it back into view ourselves.
+  const galleryRef = useRef<HTMLDivElement>(null);
   const [qty, setQty] = useState(1);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [showStickyBar, setShowStickyBar] = useState(false);
@@ -317,6 +322,7 @@ export function ProductPageClient({
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-20">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
           {/* Image gallery */}
+          <div ref={galleryRef}>
           <FadeIn className="space-y-4">
             {showSizeBlueprint && (
               <div className="inline-flex p-0.5 rounded-full bg-[#E8E5E0]">
@@ -410,6 +416,7 @@ export function ProductPageClient({
               </>
             )}
           </FadeIn>
+          </div>
 
           {/* Product info */}
           <FadeIn delay={0.1} className="pt-2">
@@ -495,6 +502,7 @@ export function ProductPageClient({
                     onClick={() => {
                       setGalleryMode("blueprint");
                       setShowConceptCross(true);
+                      galleryRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
                     }}
                     className={`mt-2 w-full text-left p-3 rounded-xl border border-dashed flex items-start gap-3 transition-colors ${
                       showConceptCross

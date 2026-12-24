@@ -238,10 +238,17 @@ export function SizeBlueprint({
         const rWaist = CENTER_X + halfWaist;
         const lFront = CENTER_X - halfFront;
         const rFront = CENTER_X + halfFront;
-        const neckLCtrl = { x: (leftX + lWaist) / 2, y: (y1 + y2) / 2 };
-        const neckRCtrl = { x: (rightX + rWaist) / 2, y: (y1 + y2) / 2 };
-        const flareLCtrl = { x: (lWaist + lFront) / 2, y: (y3 + y4) / 2 };
-        const flareRCtrl = { x: (rWaist + rFront) / 2, y: (y3 + y4) / 2 };
+        // Corner-anchored (not chord-midpoint) control points: a midpoint
+        // control collapses a quadratic curve back into a straight line
+        // (it sits exactly on the chord), which flattened the waist into
+        // a sharp wedge-point on the first render instead of a visible
+        // hourglass band. Anchoring each control point at the wide-side
+        // corner keeps the curve hugging that wide edge before swinging
+        // in/out, producing a real "shoulder" curve on each transition.
+        const neckLCtrl = { x: leftX, y: y2 };
+        const neckRCtrl = { x: rightX, y: y2 };
+        const flareLCtrl = { x: lFront, y: y3 };
+        const flareRCtrl = { x: rFront, y: y3 };
 
         const pathD =
           `M ${leftX} ${y0} ` +

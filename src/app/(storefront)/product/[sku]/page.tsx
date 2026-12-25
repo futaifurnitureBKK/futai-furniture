@@ -9,8 +9,10 @@ interface PageProps {
   params: Promise<{ sku: string }>;
 }
 
+// The route param arrives URL-encoded, so SKUs containing "+" or spaces
+// (e.g. "B252+05+06") must be decoded before the lookup, or they 404.
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const { sku } = await params;
+  const sku = decodeURIComponent((await params).sku);
   const product = await getProductBySku(sku);
   if (!product) return {};
 
@@ -34,7 +36,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 }
 
 export default async function ProductPage({ params }: PageProps) {
-  const { sku } = await params;
+  const sku = decodeURIComponent((await params).sku);
   const product = await getProductBySku(sku);
   if (!product || !product.is_active) notFound();
 

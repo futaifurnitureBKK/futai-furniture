@@ -17,7 +17,7 @@ export function WeChatFloatingButton() {
         onClick={() => setOpen(true)}
         aria-label={t("แชทผ่าน WeChat", "Chat on WeChat", "通过微信联系")}
         title={t("แชทผ่าน WeChat", "Chat on WeChat", "通过微信联系")}
-        className="fixed bottom-24 right-5 z-50 flex items-center justify-center w-14 h-14 rounded-full bg-[#07C160] text-white shadow-lg hover:bg-[#06ad55] hover:scale-105 transition-all"
+        className="flex items-center justify-center w-14 h-14 rounded-full bg-[#07C160] text-white shadow-lg hover:bg-[#06ad55] hover:scale-105 transition-all"
       >
         <QrCode size={26} />
       </button>

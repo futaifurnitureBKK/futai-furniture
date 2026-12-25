@@ -113,10 +113,10 @@ export function HomeClient({
   const topCats = categories.slice(0, 8);
 
   return (
-    <div className="bg-white min-h-screen overflow-x-hidden">
+    <div className="bg-white min-h-screen overflow-x-hidden pt-16 md:pt-0">
 
-      {/* ── Category nav strip (homepage's single header row) ──────────── */}
-      <div className="border-b border-[#E8E5E0] bg-white sticky top-0 z-30 shadow-sm">
+      {/* ── Category nav strip (homepage's single header row; phones use Navbar) ── */}
+      <div className="hidden md:block border-b border-[#E8E5E0] bg-white sticky top-0 z-30 shadow-sm">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 flex items-center gap-4">
           <div className="flex overflow-x-auto gap-0 flex-1" style={{ scrollbarWidth: "none" }}>
             {NAV_CATS.map((c) => (

@@ -14,7 +14,7 @@ export function LineFloatingButton() {
       rel="noopener noreferrer"
       aria-label={t("แชทผ่าน LINE", "Chat on LINE", "通过LINE聊天")}
       title={t("แชทผ่าน LINE", "Chat on LINE", "通过LINE聊天")}
-      className="fixed bottom-5 right-5 z-50 flex items-center justify-center w-14 h-14 rounded-full bg-[#06C755] text-white shadow-lg hover:bg-[#05b34d] hover:scale-105 transition-all"
+      className="flex items-center justify-center w-14 h-14 rounded-full bg-[#06C755] text-white shadow-lg hover:bg-[#05b34d] hover:scale-105 transition-all"
     >
       <MessageCircle size={28} />
     </a>

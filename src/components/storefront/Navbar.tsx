@@ -16,9 +16,9 @@ export function Navbar() {
   const { totalItems } = useCart();
   const { t } = useLanguage();
   const pathname = usePathname();
-  // Homepage has its own single-row header (logo, tabs, search, cart, language) instead.
+  // From md up the homepage has its own single-row header (logo, tabs, search,
+  // cart, language) instead. That row does not fit a phone, so phones get this one.
   const isHome = pathname === "/";
-  if (isHome) return null;
 
   const navLinks = [
     { label: t("หมวดหมู่สินค้า", "Categories", "产品分类"), href: "/category/office-chair" },
@@ -28,9 +28,20 @@ export function Navbar() {
   ];
 
   return (
-    <header className="fixed top-0 left-0 right-0 z-50 bg-white/95 shadow-sm will-change-transform">
+    <header className={`fixed top-0 left-0 right-0 z-50 bg-white/95 shadow-sm will-change-transform ${isHome ? "md:hidden" : ""}`}>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16">
+          {/* Mobile logo */}
+          <Link href="/" className="md:hidden min-w-0 mr-2" onClick={() => setMenuOpen(false)}>
+            <Image
+              src="/logo-banner.png"
+              alt="Futai Furniture"
+              width={367}
+              height={103}
+              className="h-7 w-auto object-contain"
+            />
+          </Link>
+
           {/* Desktop nav */}
           <nav className="hidden md:flex items-center gap-8">
             {/* Categories mega-hint */}
@@ -70,7 +81,7 @@ export function Navbar() {
           </nav>
 
           {/* Right icons */}
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-1.5 md:gap-3 shrink-0">
             <LanguageSwitcher variant="dark" />
 
             <Link href="/search" aria-label={t("ค้นหา", "Search", "搜索")}>
@@ -91,7 +102,7 @@ export function Navbar() {
             </Link>
 
             {/* Logo */}
-            <Link href="/" className="hidden sm:flex items-center ml-1">
+            <Link href="/" className="hidden md:flex items-center ml-1">
               <Image
                 src="/logo-banner.png"
                 alt="Futai Furniture"
@@ -103,9 +114,10 @@ export function Navbar() {
 
             {/* Mobile menu button */}
             <button
-              className="md:hidden text-[#1A1A1A]"
+              className="md:hidden flex items-center justify-center w-10 h-10 -mr-2 text-[#1A1A1A]"
               onClick={() => setMenuOpen(!menuOpen)}
-              aria-label="Menu"
+              aria-label={t("เมนู", "Menu", "菜单")}
+              aria-expanded={menuOpen}
             >
               {menuOpen ? <X size={22} /> : <Menu size={22} />}
             </button>
@@ -122,7 +134,7 @@ export function Navbar() {
             exit={{ opacity: 0, height: 0 }}
             className="md:hidden bg-white border-t border-[#E8E5E0] overflow-hidden"
           >
-            <nav className="px-4 py-4 flex flex-col gap-1">
+            <nav className="px-4 py-4 flex flex-col gap-1 max-h-[calc(100dvh-4rem)] overflow-y-auto">
               <Link
                 href="/"
                 className="py-2 text-[#1A1A1A] font-medium"

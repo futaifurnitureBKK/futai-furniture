@@ -9,6 +9,11 @@ import { FadeIn } from "@/components/animations/FadeIn";
 import { useLanguage } from "@/store/language";
 import type { Category, Product } from "@/types";
 
+// Only what the cards need: the full rows carry long descriptions, and this
+// page loads every matching product at once.
+const CARD_COLUMNS =
+  "sku,name_th,name_en,name_zh,category_slug,dimensions,images,seat_variants,is_featured";
+
 export default function SearchPage() {
   const { t } = useLanguage();
   const [query, setQuery] = useState("");
@@ -29,14 +34,14 @@ export default function SearchPage() {
     let cancelled = false;
     setLoading(true);
     const timer = setTimeout(async () => {
-      let request = supabase.from("products").select("*").eq("is_active", true);
+      let request = supabase.from("products").select(CARD_COLUMNS).eq("is_active", true);
       request =
         q.length > 1
-          ? request.or(`sku.ilike.%${q}%,name_th.ilike.%${q}%,name_en.ilike.%${q}%,name_zh.ilike.%${q}%`).limit(48)
-          : request.order("created_at", { ascending: false }).limit(96);
+          ? request.or(`sku.ilike.%${q}%,name_th.ilike.%${q}%,name_en.ilike.%${q}%,name_zh.ilike.%${q}%`)
+          : request.order("created_at", { ascending: false });
       const { data } = await request;
       if (!cancelled) {
-        setResults((data as Product[]) ?? []);
+        setResults((data as unknown as Product[]) ?? []);
         setLoading(false);
       }
     }, q.length > 1 ? 250 : 0);
@@ -102,7 +107,7 @@ export default function SearchPage() {
                 </h2>
                 <StaggerChildren
                   className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6"
-                  stagger={0.05}
+                  stagger={0.02}
                 >
                   {products.map((product) => (
                     <StaggerItem key={product.sku}>

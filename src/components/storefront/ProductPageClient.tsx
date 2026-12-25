@@ -31,6 +31,7 @@ import { SizeBlueprint } from "@/components/storefront/SizeBlueprint";
 import { blueprintPlan, mmToFeetInches, parseSizeDims, productSize } from "@/lib/product-blueprint";
 import { PartitionBlueprint } from "@/components/storefront/PartitionBlueprint";
 import { PartitionConfigurator } from "@/components/storefront/PartitionConfigurator";
+import { describeSelection } from "@/lib/quote-selection";
 import {
   CUSTOM_LEAD_TIME,
   findFabric,
@@ -287,6 +288,21 @@ export function ProductPageClient({
     out_of_stock: "bg-red-100 text-red-700",
     on_order: "bg-[#C9A876]/20 text-[#7a6040]",
   };
+
+  // What the customer picked, sent along with the quote request. Color and seats
+  // stay out until picked; side and size always have one highlighted.
+  const selection = {
+    color: colorVariants[activeVariant],
+    seats: seatVariants[activeSeat]?.seats,
+    orientation: orientationVariants[activeOrientation],
+    size:
+      sizeVariants.length > 0
+        ? sizeVariants[activeSizeVariant]?.size
+        : textSizes.length > 1
+          ? textSizes[activeSize] ?? textSizes[0]
+          : undefined,
+  };
+  const selectionLabel = describeSelection(selection, t);
 
   const handleAddToCart = () => {
     const variant = activeVariant >= 0 ? colorVariants[activeVariant] : undefined;
@@ -955,11 +971,16 @@ export function ProductPageClient({
         product={product}
         open={quoteOpen}
         configuration={
-          partitionModel && {
+          partitionModel ? {
             label: `${partitionModel.id} · ${pick(wood.name, t)} · ${pick(fabric.name, t)}${madeToOrder ? ` · ${pick(CUSTOM_LEAD_TIME, t)}` : ""}`,
             unitsPerSet: partitionModel.unitsPerSet,
             describe: (sets) => partitionQuoteOptions(partitionModel, wood, fabric, sets),
-          }
+          } : selectionLabel ? {
+            label: selectionLabel,
+            unitsPerSet: 1,
+            // Always Thai: this is what the sales team reads.
+            describe: () => describeSelection(selection, (th) => th),
+          } : undefined
         }
         onClose={() => setQuoteOpen(false)}
       />

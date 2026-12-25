@@ -38,7 +38,7 @@ interface QuoteModalProps {
   configuration?: {
     label: string;
     unitsPerSet: number;
-    describe: (sets: number) => string;
+    describe: (quantity: number) => string;
   };
 }
 

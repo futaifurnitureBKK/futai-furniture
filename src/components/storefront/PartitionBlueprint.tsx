@@ -129,24 +129,27 @@ function Pill({ x, y, w, color = AMBER, children }: { x: number; y: number; w: n
   );
 }
 
-function WidthAndSideDims({ left, right, top, bottom, width, side }: { left: number; right: number; top: number; bottom: number; width: number; side: number }) {
+export function WidthAndSideDims({ left, right, top, bottom, width, side, lift = 0, outset = 0 }: { left: number; right: number; top: number; bottom: number; width: number; side: number; lift?: number; outset?: number }) {
   const guide = { stroke: AMBER, strokeOpacity: 0.45, strokeDasharray: "3 3" };
   const line = { stroke: AMBER, strokeWidth: 1.6, markerStart: "url(#pd-arrow-start)", markerEnd: "url(#pd-arrow-end)" };
+  // lift and outset move the lines clear of anything drawn around the product.
+  const sideX = left - 46 - outset;
+  const widthY = top - 32 - lift;
   return (
     <>
-      <line x1={left} y1={top - 6} x2={left} y2={top - 42} {...guide} />
-      <line x1={right} y1={top - 6} x2={right} y2={top - 42} {...guide} />
-      <line x1={left + 2} y1={top - 32} x2={right - 2} y2={top - 32} {...line} />
-      <Pill x={(left + right) / 2} y={top - 32} w={104}>{`${width} mm`}</Pill>
-      <line x1={left - 6} y1={top} x2={left - 50} y2={top} {...guide} />
-      <line x1={left - 6} y1={bottom} x2={left - 50} y2={bottom} {...guide} />
-      <line x1={left - 46} y1={top + 2} x2={left - 46} y2={bottom - 2} {...line} />
-      <Pill x={left - 46} y={(top + bottom) / 2} w={78}>{`${side} mm`}</Pill>
+      <line x1={left} y1={top - 6} x2={left} y2={widthY - 10} {...guide} />
+      <line x1={right} y1={top - 6} x2={right} y2={widthY - 10} {...guide} />
+      <line x1={left + 2} y1={widthY} x2={right - 2} y2={widthY} {...line} />
+      <Pill x={(left + right) / 2} y={widthY} w={104}>{`${width} mm`}</Pill>
+      <line x1={left - 6} y1={top} x2={sideX - 4} y2={top} {...guide} />
+      <line x1={left - 6} y1={bottom} x2={sideX - 4} y2={bottom} {...guide} />
+      <line x1={sideX} y1={top + 2} x2={sideX} y2={bottom - 2} {...line} />
+      <Pill x={sideX} y={(top + bottom) / 2} w={78}>{`${side} mm`}</Pill>
     </>
   );
 }
 
-function Defs() {
+export function Defs() {
   return (
     <defs>
       <marker id="pd-arrow-start" viewBox="0 0 10 10" refX="2" refY="5" markerWidth="6" markerHeight="6" orient="auto">

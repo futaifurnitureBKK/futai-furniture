@@ -27,7 +27,8 @@ import { useLanguage } from "@/store/language";
 import { toast } from "sonner";
 import type { Category, Product } from "@/types";
 import type { ProductPageContent } from "@/lib/products";
-import { SizeBlueprint, parseSizeDims, mmToFeetInches } from "@/components/storefront/SizeBlueprint";
+import { SizeBlueprint } from "@/components/storefront/SizeBlueprint";
+import { blueprintPlan, mmToFeetInches, parseSizeDims, productSize } from "@/lib/product-blueprint";
 import { PartitionBlueprint } from "@/components/storefront/PartitionBlueprint";
 import { PartitionConfigurator } from "@/components/storefront/PartitionConfigurator";
 import {
@@ -169,7 +170,7 @@ export function ProductPageClient({
   const slashOfFullSizes = dimensionsTextBase.split("/").map((s) => s.trim());
   const textSizes = slashShorthandMatch
     ? slashShorthandMatch[1].split("/").map((n) => `${n.trim()}${slashShorthandMatch[2]}`)
-    : slashOfFullSizes.length > 1 && slashOfFullSizes.every((s) => /x/i.test(s))
+    : slashOfFullSizes.length > 1 && slashOfFullSizes.every((s) => /[x*×]/i.test(s))
       ? slashOfFullSizes
       : dimensionsTextBase
           .split("-")
@@ -185,28 +186,11 @@ export function ProductPageClient({
   // with the pickers above, so it always reflects whatever's selected.
   const blueprintSizeStrings = sizeVariants.length > 0 ? sizeVariants.map((v) => v.size) : textSizes;
   const blueprintSizeIndex = sizeVariants.length > 0 ? activeSizeVariant : activeSize;
-  const blueprintParsed = blueprintSizeStrings.map(parseSizeDims);
+  const blueprintParsed = blueprintSizeStrings.map((raw) => productSize(product.sku, raw));
   const blueprintSizes = blueprintParsed.filter((s): s is NonNullable<typeof s> => s !== null);
   const showSizeBlueprint = blueprintSizes.length > 0 && blueprintSizes.length === blueprintSizeStrings.length;
-  const blueprintSide: "left" | "right" =
-    /ซ้าย|left/i.test(orientationVariants[activeOrientation]?.label_th ?? orientationVariants[activeOrientation]?.label_en ?? "")
-      ? "left"
-      : "right";
-  // Real seat count straight from the product's own Thai name (e.g.
-  // "โต๊ะพาร์ทิชั่น 2 ที่นั่ง" → 2) — not fabricated, just read off data that's
-  // already there — so a shared desk draws one work module per seat instead
-  // of misrepresenting a 2+ seat desk as a single-seat one. Scoped to the
-  // "workstation" category, which is specifically these partition desks;
-  // elsewhere "ที่นั่ง" in a name (e.g. a 3-seat sofa) doesn't mean "tile this
-  // many desk modules", so it's ignored outside that category.
-  // Narrowed to products actually named "โต๊ะพาร์ทิชั่น" (partition desk),
-  // not every "workstation"-category product — real photos of DP1420/
-  // DP2820 confirm these specific partition desks are curved-corner
-  // cubicles with a pedestal cabinet, which doesn't generalize to every
-  // workstation-category product without the same photo evidence.
-  const isPartitionDesk = product.category_slug === "workstation" && product.name_th.includes("พาร์ทิชั่น");
-  const blueprintSeatMatch = isPartitionDesk ? product.name_th.match(/(\d+)\s*ที่นั่ง/) : null;
-  const blueprintSeats = blueprintSeatMatch ? parseInt(blueprintSeatMatch[1], 10) : 1;
+  const orientationName = `${orientationVariants[activeOrientation]?.label_th ?? ""} ${orientationVariants[activeOrientation]?.label_en ?? ""}`;
+  const blueprintSide = /ซ้าย|left/i.test(orientationName) ? "left" : /ขวา|right/i.test(orientationName) ? "right" : undefined;
 
   // Real sibling products (e.g. DP1420/DP2820 — same desk, different sizes,
   // each its own SKU/page) tagged by an admin as the same family. Sorted by
@@ -384,10 +368,8 @@ export function ProductPageClient({
               <SizeBlueprint
                 sizes={blueprintSizes}
                 activeIndex={blueprintSizeIndex}
-                hasReturn={orientationVariants.length > 0}
+                plan={blueprintPlan(product)}
                 side={blueprintSide}
-                seats={blueprintSeats}
-                hasPartition={isPartitionDesk}
                 orientationLabel={
                   orientationVariants.length > 0
                     ? t(

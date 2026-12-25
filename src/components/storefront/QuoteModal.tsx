@@ -33,9 +33,16 @@ interface QuoteModalProps {
   product: Product;
   open: boolean;
   onClose: () => void;
+  // Options picked on the product page. `unitsPerSet` converts the number of
+  // sets the customer asks for into units of the product being quoted.
+  configuration?: {
+    label: string;
+    unitsPerSet: number;
+    describe: (sets: number) => string;
+  };
 }
 
-export function QuoteModal({ product, open, onClose }: QuoteModalProps) {
+export function QuoteModal({ product, open, onClose, configuration }: QuoteModalProps) {
   const { t } = useLanguage();
   const [loading, setLoading] = useState(false);
 
@@ -57,6 +64,10 @@ export function QuoteModal({ product, open, onClose }: QuoteModalProps) {
       body: JSON.stringify({
         ...data,
         product_sku: product.sku,
+        ...(configuration && {
+          quantity: data.quantity * configuration.unitsPerSet,
+          options: configuration.describe(data.quantity),
+        }),
       }),
     });
     setLoading(false);
@@ -87,6 +98,7 @@ export function QuoteModal({ product, open, onClose }: QuoteModalProps) {
           <p className="text-sm text-[#6B6B6B]">
             {product.sku} — {t(product.name_th, product.name_en, product.name_zh)}
           </p>
+          {configuration && <p className="text-sm font-medium text-[#1A1A1A]">{configuration.label}</p>}
         </DialogHeader>
 
         <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4 mt-2">
@@ -133,7 +145,9 @@ export function QuoteModal({ product, open, onClose }: QuoteModalProps) {
           </div>
 
           <div>
-            <Label>{t("จำนวนที่ต้องการ", "Quantity Needed", "所需数量")} *</Label>
+            <Label>{t("จำนวนที่ต้องการ", "Quantity Needed", "所需数量")}
+              {configuration && configuration.unitsPerSet > 1 && ` (${t("ชุด", "sets", "套")})`} *
+            </Label>
             <Input
               {...register("quantity", { valueAsNumber: true })}
               type="number"

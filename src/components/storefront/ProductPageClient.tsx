@@ -14,7 +14,6 @@ import {
   X,
   Minus,
   Plus,
-  LayoutGrid,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -29,7 +28,16 @@ import { toast } from "sonner";
 import type { Category, Product } from "@/types";
 import type { ProductPageContent } from "@/lib/products";
 import { SizeBlueprint, parseSizeDims, mmToFeetInches } from "@/components/storefront/SizeBlueprint";
-import { ConceptCrossBlueprint } from "@/components/storefront/ConceptCrossBlueprint";
+import { PartitionBlueprint } from "@/components/storefront/PartitionBlueprint";
+import { PartitionConfigurator } from "@/components/storefront/PartitionConfigurator";
+import {
+  findFabric,
+  findPartitionModel,
+  findWood,
+  partitionCartColor,
+  partitionQuoteOptions,
+  pick,
+} from "@/lib/partition-desk";
 
 function GalleryThumb({
   src,
@@ -109,15 +117,21 @@ export function ProductPageClient({
   const [galleryMode, setGalleryMode] = useState<"photo" | "blueprint">(
     searchParams.get("view") === "blueprint" ? "blueprint" : "photo"
   ); // swaps the main image for the size blueprint diagram
-  // Shows the illustrative DP2820 x2 cross-cluster layout in place of the
-  // real blueprint. Purely a visual idea — DP2820-X2 has no real SKU,
-  // photo, or price, so this never touches the family switcher or the
-  // real product's own blueprint/quote data.
-  const [showConceptCross, setShowConceptCross] = useState(false);
-  // The concept-preview card sits well below the gallery (it's part of the
-  // product info column), so on mobile especially, tapping it would update
-  // the blueprint above with no visible change in the viewport unless we
-  // scroll it back into view ourselves.
+  // DP1420/DP2820 series only (undefined for every other product): the chosen
+  // layout and finishes, carried between the two product pages in the URL.
+  const [partitionModel, setPartitionModel] = useState(() =>
+    findPartitionModel(product.sku, searchParams.get("layout"))
+  );
+  const [wood, setWood] = useState(() => findWood(searchParams.get("top")));
+  const [fabric, setFabric] = useState(() => findFabric(searchParams.get("fabric")));
+  // DP2820-X2 is a layout of DP2820, so the page swaps its heading in place.
+  const isCross = partitionModel?.id === "DP2820-X2";
+  const displaySku = partitionModel?.id ?? product.sku;
+  const displayName = isCross
+    ? t("โต๊ะพาร์ทิชั่น 4 ที่นั่ง (แบบตัว +)", "4-Seat Partition Desk (plus cluster)", "屏风办公桌 4人位（十字形）")
+    : t(product.name_th, product.name_en, product.name_zh);
+  // The model cards sit well below the gallery on mobile, so picking one
+  // scrolls the blueprint back into view.
   const galleryRef = useRef<HTMLDivElement>(null);
   const [qty, setQty] = useState(1);
   const [lightboxOpen, setLightboxOpen] = useState(false);
@@ -143,8 +157,9 @@ export function ProductPageClient({
   // dedicated multi-size input available). All three expand to the same
   // flat list of full dimension strings, shared by the no-photo size chips
   // below and the size blueprint diagram in the accordion.
-  const dimensionsTextBase =
-    activeSeat >= 0 && seatVariants[activeSeat].size ? seatVariants[activeSeat].size : product.dimensions;
+  const dimensionsTextBase = isCross
+    ? `${partitionModel.widthMm}*${partitionModel.depthMm}*${partitionModel.heightMm}MM`
+    : activeSeat >= 0 && seatVariants[activeSeat].size ? seatVariants[activeSeat].size : product.dimensions;
   const slashShorthandMatch = dimensionsTextBase.match(/^((?:[\d.]+\s*\/\s*)+[\d.]+)\s*(x.+)$/i);
   const slashOfFullSizes = dimensionsTextBase.split("/").map((s) => s.trim());
   const textSizes = slashShorthandMatch
@@ -285,11 +300,13 @@ export function ProductPageClient({
 
   const handleAddToCart = () => {
     const variant = activeVariant >= 0 ? colorVariants[activeVariant] : undefined;
-    const color = variant
+    const color = partitionModel
+      ? partitionCartColor(partitionModel, wood, fabric)
+      : variant
       ? { label_th: variant.label_th, label_en: variant.label_en, label_zh: variant.label_zh, hex: variant.hex }
       : undefined;
     const seats = activeSeat >= 0 ? seatVariants[activeSeat].seats : undefined;
-    addItem(product, qty, color, seats);
+    addItem(product, qty * (partitionModel?.unitsPerSet ?? 1), color, seats);
     toast.success(t("เพิ่มลงตะกร้าแล้ว", "Added to cart", "已加入购物车"));
     setQty(1);
   };
@@ -337,10 +354,7 @@ export function ProductPageClient({
               <div className="inline-flex p-0.5 rounded-full bg-[#E8E5E0]">
                 <button
                   type="button"
-                  onClick={() => {
-                    setGalleryMode("photo");
-                    setShowConceptCross(false);
-                  }}
+                  onClick={() => setGalleryMode("photo")}
                   className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-colors ${
                     galleryMode === "photo" ? "bg-[#1A1A1A] text-white" : "text-[#6B6B6B] hover:text-[#1A1A1A]"
                   }`}
@@ -349,20 +363,17 @@ export function ProductPageClient({
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    setGalleryMode("blueprint");
-                    setShowConceptCross(false);
-                  }}
+                  onClick={() => setGalleryMode("blueprint")}
                   className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-colors ${
-                    galleryMode === "blueprint" && !showConceptCross ? "bg-[#1A1A1A] text-white" : "text-[#6B6B6B] hover:text-[#1A1A1A]"
+                    galleryMode === "blueprint" ? "bg-[#1A1A1A] text-white" : "text-[#6B6B6B] hover:text-[#1A1A1A]"
                   }`}
                 >
                   {t("แผนผังขนาด", "Blueprint", "尺寸图")}
                 </button>
               </div>
             )}
-            {galleryMode === "blueprint" && showSizeBlueprint && showConceptCross ? (
-              <ConceptCrossBlueprint onBack={() => setShowConceptCross(false)} t={t} />
+            {galleryMode === "blueprint" && showSizeBlueprint && partitionModel ? (
+              <PartitionBlueprint model={partitionModel} wood={wood} fabric={fabric} t={t} />
             ) : galleryMode === "blueprint" && showSizeBlueprint ? (
               <SizeBlueprint
                 sizes={blueprintSizes}
@@ -371,7 +382,6 @@ export function ProductPageClient({
                 side={blueprintSide}
                 seats={blueprintSeats}
                 hasPartition={isPartitionDesk}
-                cornerDesk={isPartitionDesk}
                 orientationLabel={
                   orientationVariants.length > 0
                     ? t(
@@ -431,7 +441,7 @@ export function ProductPageClient({
           <FadeIn delay={0.1} className="pt-2">
             <div className="flex items-center gap-3 mb-3">
               <p className="text-xs font-mono text-[#6B6B6B] bg-[#E8E5E0] px-2 py-1 rounded">
-                {product.sku}
+                {displaySku}
               </p>
               <span className={`text-xs px-2 py-1 rounded font-medium ${stockColor[product.stock_status]}`}>
                 {stockLabel[product.stock_status]}
@@ -447,11 +457,11 @@ export function ProductPageClient({
               </button>
             </div>
 
-            <h1 className="text-2xl sm:text-3xl font-bold text-[#1A1A1A] leading-tight mb-2">
-              {t(product.name_th, product.name_en, product.name_zh)}
+            <h1 className="text-2xl sm:text-3xl font-bold text-[#1A1A1A] leading-tight mb-4">
+              {displayName}
             </h1>
-            {lang !== "en" && product.name_en && (
-              <p className="text-[#6B6B6B] text-sm mb-6">
+            {lang !== "en" && product.name_en && !isCross && (
+              <p className="text-[#6B6B6B] text-sm -mt-2 mb-6">
                 {product.name_en}
               </p>
             )}
@@ -460,7 +470,31 @@ export function ProductPageClient({
                 (e.g. DP1420/DP2820), each linking to its own real product
                 page. Not a fake in-page config picker: these are genuinely
                 separate listings. */}
-            {family.length > 0 && (
+            {partitionModel ? (
+              <PartitionConfigurator
+                model={partitionModel}
+                sku={product.sku}
+                availableSkus={familyMembers.map((p) => p.sku)}
+                wood={wood}
+                fabric={fabric}
+                onModel={(m) => {
+                  setPartitionModel(m);
+                  setGalleryMode("blueprint");
+                  galleryRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+                }}
+                // The photo only shows one finish, so show the blueprint,
+                // which does change color.
+                onWood={(w) => {
+                  setWood(w);
+                  setGalleryMode("blueprint");
+                }}
+                onFabric={(f) => {
+                  setFabric(f);
+                  setGalleryMode("blueprint");
+                }}
+                t={t}
+              />
+            ) : family.length > 0 && (
               <div className="mb-6">
                 <p className="text-xs text-[#6B6B6B] mb-2">
                   {t("เลือกรุ่นในซีรีส์เดียวกัน", "Choose a model in this series", "选择同系列型号")}
@@ -498,49 +532,6 @@ export function ProductPageClient({
                     );
                   })}
                 </div>
-                {/* Layout idea, not a real sibling SKU — DP2820-X2 has no
-                    real product data (no SKU, no photo, no price). Clicking
-                    it previews an illustrative diagram in the blueprint
-                    panel (so it behaves like the reference mockup's 3rd
-                    option), but it never becomes a Link, never gets its own
-                    SKU/price, and never joins the real family switcher
-                    above — those stay tied to real catalog products only. */}
-                {product.tags.includes("ซีรีส์พาร์ทิชั่น DP") && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setGalleryMode("blueprint");
-                      setShowConceptCross(true);
-                      galleryRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-                    }}
-                    className={`mt-2 w-full text-left p-3 rounded-xl border border-dashed flex items-start gap-3 transition-colors ${
-                      showConceptCross
-                        ? "border-[#C9A876] bg-[#F7EFDD]"
-                        : "border-[#C9A876]/60 bg-[#FBF8F2] hover:border-[#C9A876]"
-                    }`}
-                  >
-                    <div className="w-8 h-8 rounded-lg bg-white border border-[#E8E5E0] flex items-center justify-center text-[#C9A876] shrink-0">
-                      <LayoutGrid size={14} />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-[11px] font-semibold text-[#1A1A1A]">
-                        {t("แนวคิดจัดวาง: DP2820 × 2 (รูปกากบาท)", "Layout idea: DP2820 ×2 (plus-cluster)", "布局方案：DP2820 ×2（十字形）")}
-                        <span className="ml-1.5 font-normal text-[#6B6B6B]">
-                          {showConceptCross
-                            ? t("· กำลังดูตัวอย่าง", "· previewing", "· 预览中")
-                            : t("· ดูตัวอย่าง (ไม่ใช่สินค้าจริง)", "· tap to preview (not a real product)", "· 点击预览（非真实商品）")}
-                        </span>
-                      </p>
-                      <p className="text-[11px] text-[#6B6B6B] mt-0.5">
-                        {t(
-                          "4 ที่นั่ง รองรับทุกทิศทาง — นำ DP2820 สองชุดมาวางชนกันเป็นรูปกากบาท ไม่มี SKU แยก ขอใบเสนอราคาเป็น DP2820 จำนวน 2 ชุด",
-                          "Seats 4 facing every direction by placing two DP2820 units cross-wise. No separate SKU — request a quote for 2× DP2820.",
-                          "4人位全向使用，将两套DP2820十字形拼接摆放。无独立SKU——按2套DP2820报价。"
-                        )}
-                      </p>
-                    </div>
-                  </button>
-                )}
               </div>
             )}
 
@@ -779,6 +770,15 @@ export function ProductPageClient({
                   "该产品暂未标价，请填写报价申请表"
                 )}
               </p>
+              {isCross && (
+                <p className="text-xs text-[#6B6B6B]">
+                  {t(
+                    "DP2820-X2 1 ชุด ประกอบจาก DP2820 จำนวน 2 ชุด ในตะกร้าและใบเสนอราคาจะแสดงเป็น DP2820 × 2",
+                    "One DP2820-X2 set is two DP2820 units, listed in your cart and quote as DP2820 × 2.",
+                    "一套DP2820-X2由两套DP2820组成，购物车和报价单中显示为DP2820 × 2。"
+                  )}
+                </p>
+              )}
               <Button
                 onClick={() => setQuoteOpen(true)}
                 className="w-full h-12 bg-[#C8102E] hover:bg-[#a30d25] text-white text-base"
@@ -902,10 +902,8 @@ export function ProductPageClient({
           <Image src={galleryImages[0]} alt="" fill sizes="44px" className="object-contain p-1" />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="text-xs font-mono text-[#6B6B6B] truncate">{product.sku}</p>
-          <p className="text-sm font-medium text-[#1A1A1A] truncate">
-            {t(product.name_th, product.name_en, product.name_zh)}
-          </p>
+          <p className="text-xs font-mono text-[#6B6B6B] truncate">{displaySku}</p>
+          <p className="text-sm font-medium text-[#1A1A1A] truncate">{displayName}</p>
         </div>
         <Button
           onClick={() => setQuoteOpen(true)}
@@ -966,6 +964,13 @@ export function ProductPageClient({
       <QuoteModal
         product={product}
         open={quoteOpen}
+        configuration={
+          partitionModel && {
+            label: `${partitionModel.id} · ${pick(wood.name, t)} · ${pick(fabric.name, t)}`,
+            unitsPerSet: partitionModel.unitsPerSet,
+            describe: (sets) => partitionQuoteOptions(partitionModel, wood, fabric, sets),
+          }
+        }
         onClose={() => setQuoteOpen(false)}
       />
     </div>

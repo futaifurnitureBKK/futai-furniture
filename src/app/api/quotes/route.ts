@@ -9,6 +9,10 @@ export async function POST(req: NextRequest) {
   const phone = typeof body.phone === "string" ? body.phone.trim() : "";
   const email = typeof body.email === "string" ? body.email.trim() : "";
   const product_sku = typeof body.product_sku === "string" ? body.product_sku.trim() : "";
+  // Options picked on the product page (model, finishes), kept with the
+  // customer's own message because quotes has no column for them.
+  const options = typeof body.options === "string" ? body.options.trim().slice(0, 300) : "";
+  const message = typeof body.message === "string" ? body.message : "";
 
   if (!name || !phone || !email || !product_sku) {
     return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
@@ -33,7 +37,7 @@ export async function POST(req: NextRequest) {
       email,
       line_id: body.line_id ?? "",
       quantity: Number.isInteger(Number(body.quantity)) && Number(body.quantity) > 0 ? Number(body.quantity) : 1,
-      message: body.message ?? "",
+      message: [options, message].filter(Boolean).join("\n"),
     })
     .select()
     .single();
@@ -43,7 +47,7 @@ export async function POST(req: NextRequest) {
   }
 
   await notifyAdminLine(
-    `📩 มีคำขอใบเสนอราคาใหม่!\nสินค้า: ${product.name_th}\nจำนวน: ${data.quantity}\nลูกค้า: ${name}\nโทร: ${phone}`
+    `📩 มีคำขอใบเสนอราคาใหม่!\nสินค้า: ${product.name_th}${options ? `\n${options}` : ""}\nจำนวน: ${data.quantity}\nลูกค้า: ${name}\nโทร: ${phone}`
   );
 
   return NextResponse.json({ quote: data });

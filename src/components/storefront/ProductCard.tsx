@@ -2,6 +2,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { User } from "lucide-react";
+import { productPhotos } from "@/lib/partition-desk";
 import type { Product } from "@/types";
 import { useLanguage } from "@/store/language";
 
@@ -26,7 +27,7 @@ export function ProductCard({ product }: ProductCardProps) {
       {/* Image */}
       <div className="relative aspect-square overflow-hidden bg-[#F5F5F5]">
         <Image
-          src={product.images[0] ?? "/products/DHX-BK-BG.jpg"}
+          src={productPhotos(product)[0] ?? "/products/DHX-BK-BG.jpg"}
           alt={product.name_th}
           fill
           className="object-contain p-4 group-hover:scale-105 transition-transform duration-400"

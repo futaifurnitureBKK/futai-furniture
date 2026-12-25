@@ -6,6 +6,8 @@ import {
   isMadeToOrder,
   partitionCartColor,
   partitionModelHref,
+  partitionPhotos,
+  productPhotos,
   partitionQuoteOptions,
   roomFit,
 } from "./partition-desk";
@@ -44,6 +46,18 @@ describe("partition desk series", () => {
     expect(new Set(labels).size).toBe(3);
   });
 
+  it("shows each model its own photos, and new uploads on their own product", () => {
+    const single = findPartitionModel("DP1420", null)!;
+    const double = findPartitionModel("DP2820", null)!;
+    const all = [single, double, x2].flatMap((m) => partitionPhotos(m, { images: [] }));
+    expect(all).toHaveLength(7);
+    expect(new Set(all).size).toBe(7);
+    expect(partitionPhotos(double, { images: ["/new.jpg"] })[0]).toBe("/new.jpg");
+    expect(partitionPhotos(x2, { images: ["/new.jpg"] })).not.toContain("/new.jpg");
+    expect(productPhotos({ sku: "DP2820", images: [] })).toEqual(partitionPhotos(double, { images: [] }));
+    expect(productPhotos({ sku: "K26", images: ["/a.jpg"] })).toEqual(["/a.jpg"]);
+  });
+
   it("is made to order unless both finishes are the stocked ones", () => {
     expect(isMadeToOrder(findWood("oak"), findFabric("beige"))).toBe(false);
     expect(isMadeToOrder(findWood("oak"), slate)).toBe(true);
@@ -53,7 +67,10 @@ describe("partition desk series", () => {
   });
 
   it("keeps finishes in links and computes room sizes", () => {
-    expect(partitionModelHref(x2, walnut, slate)).toBe("/product/DP2820?view=blueprint&top=walnut&fabric=slate&layout=x2");
+    expect(partitionModelHref(x2, walnut, slate, true)).toBe(
+      "/product/DP2820?top=walnut&fabric=slate&view=blueprint&layout=x2"
+    );
+    expect(partitionModelHref(x2, walnut, slate, false)).toBe("/product/DP2820?top=walnut&fabric=slate&layout=x2");
     expect(roomFit(findPartitionModel("DP2820", null)!)).toEqual({ minW: 4620, minD: 3220, comfortW: 5220, comfortD: 3820 });
   });
 });

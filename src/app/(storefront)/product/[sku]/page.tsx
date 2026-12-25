@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { ProductPageClient } from "@/components/storefront/ProductPageClient";
 import { getProductBySku, getProductsByCategory, getCategoryBySlug, getProductPageContent } from "@/lib/products";
+import { productPhotos } from "@/lib/partition-desk";
 import { SITE_URL } from "@/lib/site";
 
 interface PageProps {
@@ -15,7 +16,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   const title = `${product.name_th} | Futai Furniture`;
   const description = product.description_th || `${product.name_th} — เฟอร์นิเจอร์สำนักงานคุณภาพสูง จากฟูไท่ เฟอร์นิเจอร์ คลังสินค้าในไทย ติดตั้งฟรี`;
-  const image = product.images?.[0];
+  const image = productPhotos(product)[0];
 
   return {
     title,
@@ -81,7 +82,7 @@ export default async function ProductPage({ params }: PageProps) {
     name: product.name_th,
     description: product.description_th,
     sku: product.sku,
-    image: product.images,
+    image: productPhotos(product),
     brand: { "@type": "Brand", name: "Futai Furniture" },
     offers: {
       "@type": "Offer",

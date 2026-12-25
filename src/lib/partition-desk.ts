@@ -1,4 +1,4 @@
-import type { CartItemColor } from "@/types";
+import type { CartItemColor, Product } from "@/types";
 
 type Translate = (th: string, en: string, zh: string) => string;
 type Label = { th: string; en: string; zh: string };
@@ -136,8 +136,14 @@ export function findPartitionModel(sku: string, layoutParam: string | null): Par
   return PARTITION_MODELS.find((m) => m.id === sku);
 }
 
-export function partitionModelHref(model: PartitionModel, wood: WoodFinish, fabric: FabricFinish): string {
-  const params = new URLSearchParams({ view: "blueprint", top: wood.id, fabric: fabric.id });
+export function partitionModelHref(
+  model: PartitionModel,
+  wood: WoodFinish,
+  fabric: FabricFinish,
+  blueprint: boolean
+): string {
+  const params = new URLSearchParams({ top: wood.id, fabric: fabric.id });
+  if (blueprint) params.set("view", "blueprint");
   if (model.id === "DP2820-X2") params.set("layout", "x2");
   return `/product/${model.orderSku}?${params}`;
 }
@@ -180,4 +186,40 @@ export function partitionQuoteOptions(m: PartitionModel, wood: WoodFinish, fabri
 
 export function pick(label: Label, t: Translate): string {
   return t(label.th, label.en, label.zh);
+}
+
+// Which model each uploaded photo actually shows, in display order. The admin
+// keeps nearly all of the series' photos on DP1420, so without this every
+// layout's photos appear under the single desk. "other" is a layout that is
+// not one of the three models (desks in a row or a U), so it is not shown.
+const PHOTO_BASE = "https://2voda5kg7n45c9cm.public.blob.vercel-storage.com/products/";
+const PHOTO_MODEL: [file: string, model: PartitionModel["id"] | "other"][] = [
+  ["3222c6c5-116c-4bd0-8953-5c09b2981a0e.png", "DP1420"],
+  ["56a62830-8bb6-47b9-ac18-cdb470c14c86.avif", "DP1420"],
+  ["6b362ce7-7027-4575-b80c-9307d42de7b5.avif", "DP1420"],
+  ["6e280998-39fc-4cd3-8070-e29be6723984.png", "DP2820"],
+  ["a20f0aeb-c98f-4ae8-a86e-06c06033c215.avif", "DP2820"],
+  ["1ca5e059-865c-4d2a-bb3e-9f10422298ab.avif", "DP2820-X2"],
+  ["21facf09-206a-4677-b754-3fa0d633e9ae.avif", "DP2820-X2"],
+  ["945c1210-55f0-4d64-8897-b451cb9696a3.avif", "other"],
+  ["f8ab3332-50f0-47a6-8397-4cd35bb7a6cc.avif", "other"],
+  ["093c6238-69ca-4ba3-8001-329b9b085810.avif", "other"],
+  ["37625a9f-0449-4d05-af43-ae180e6df78f.avif", "other"],
+  // The single desk again, uploaded as DP2820's only photo.
+  ["bcdeaf86-fc6c-41b0-bbe7-f988783b9499.png", "other"],
+];
+const MODEL_BY_PHOTO = new Map(PHOTO_MODEL.map(([file, model]) => [PHOTO_BASE + file, model]));
+
+// Photos to show for a model. Anything the admin uploads later is not in the
+// list above, so it shows first on the product it was uploaded to.
+export function partitionPhotos(model: PartitionModel, product: Pick<Product, "images">): string[] {
+  const added = model.id === model.orderSku ? product.images.filter((src) => !MODEL_BY_PHOTO.has(src)) : [];
+  const known = PHOTO_MODEL.filter(([, id]) => id === model.id).map(([file]) => PHOTO_BASE + file);
+  return [...added, ...known];
+}
+
+// A product's own photos for listings, link previews and search engines.
+export function productPhotos(product: Pick<Product, "sku" | "images">): string[] {
+  const model = findPartitionModel(product.sku, null);
+  return model ? partitionPhotos(model, product) : product.images;
 }

@@ -37,6 +37,7 @@ import {
   findWood,
   isMadeToOrder,
   partitionCartColor,
+  partitionPhotos,
   partitionQuoteOptions,
   pick,
 } from "@/lib/partition-desk";
@@ -135,7 +136,7 @@ export function ProductPageClient({
     ? t("โต๊ะพาร์ทิชั่น 4 ที่นั่ง (แบบตัว +)", "4-Seat Partition Desk (plus cluster)", "屏风办公桌 4人位（十字形）")
     : t(product.name_th, product.name_en, product.name_zh);
   // The model cards sit well below the gallery on mobile, so picking one
-  // scrolls the blueprint back into view.
+  // scrolls the photo or blueprint back into view.
   const galleryRef = useRef<HTMLDivElement>(null);
   const [qty, setQty] = useState(1);
   const [lightboxOpen, setLightboxOpen] = useState(false);
@@ -223,8 +224,9 @@ export function ProductPageClient({
   // is currently picked. Each entry remembers which color/seat/orientation/
   // size (if any) it belongs to, so picking a thumbnail also syncs the
   // matching selector, and vice versa.
+  const basePhotos = partitionModel ? partitionPhotos(partitionModel, product) : product.images;
   const galleryEntries = [
-    ...product.images.map((src) => ({ src, variantIndex: -1, seatIndex: -1, orientationIndex: -1, sizeIndex: -1 })),
+    ...basePhotos.map((src) => ({ src, variantIndex: -1, seatIndex: -1, orientationIndex: -1, sizeIndex: -1 })),
     ...colorVariants.flatMap((v, vi) => v.images.map((src) => ({ src, variantIndex: vi, seatIndex: -1, orientationIndex: -1, sizeIndex: -1 }))),
     ...seatVariants.flatMap((v, si) => v.images.map((src) => ({ src, variantIndex: -1, seatIndex: si, orientationIndex: -1, sizeIndex: -1 }))),
     ...orientationVariants.flatMap((v, oi) => v.images.map((src) => ({ src, variantIndex: -1, seatIndex: -1, orientationIndex: oi, sizeIndex: -1 }))),
@@ -310,7 +312,7 @@ export function ProductPageClient({
       ? { label_th: variant.label_th, label_en: variant.label_en, label_zh: variant.label_zh, hex: variant.hex }
       : undefined;
     const seats = activeSeat >= 0 ? seatVariants[activeSeat].seats : undefined;
-    addItem(product, qty * (partitionModel?.unitsPerSet ?? 1), color, seats);
+    addItem(partitionModel ? { ...product, images: basePhotos } : product, qty * (partitionModel?.unitsPerSet ?? 1), color, seats);
     toast.success(t("เพิ่มลงตะกร้าแล้ว", "Added to cart", "已加入购物车"));
     setQty(1);
   };
@@ -480,11 +482,12 @@ export function ProductPageClient({
                 sku={product.sku}
                 availableSkus={familyMembers.map((p) => p.sku)}
                 inStock={product.stock_status === "in_stock"}
+                blueprint={galleryMode === "blueprint"}
                 wood={wood}
                 fabric={fabric}
                 onModel={(m) => {
                   setPartitionModel(m);
-                  setGalleryMode("blueprint");
+                  setActiveImg(0);
                   galleryRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
                 }}
                 // The photo only shows one finish, so show the blueprint,

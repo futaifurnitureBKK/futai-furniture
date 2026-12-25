@@ -88,6 +88,7 @@ export function PartitionConfigurator({
   sku,
   availableSkus,
   inStock,
+  blueprint,
   wood,
   fabric,
   onModel,
@@ -101,6 +102,8 @@ export function PartitionConfigurator({
   sku: string;
   availableSkus: string[];
   inStock: boolean;
+  // Whether the blueprint is open, so a link to another model keeps the view.
+  blueprint: boolean;
   wood: WoodFinish;
   fabric: FabricFinish;
   onModel: (m: PartitionModel) => void;
@@ -146,7 +149,7 @@ export function PartitionConfigurator({
                 {body}
               </button>
             ) : (
-              <Link key={m.id} href={partitionModelHref(m, wood, fabric)} className={className}>
+              <Link key={m.id} href={partitionModelHref(m, wood, fabric, blueprint)} className={className}>
                 {body}
               </Link>
             );

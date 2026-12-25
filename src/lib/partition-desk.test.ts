@@ -3,6 +3,7 @@ import {
   findFabric,
   findPartitionModel,
   findWood,
+  isMadeToOrder,
   partitionCartColor,
   partitionModelHref,
   partitionQuoteOptions,
@@ -29,7 +30,7 @@ describe("partition desk series", () => {
   it("quotes DP2820-X2 as real DP2820 units", () => {
     expect(x2.orderSku).toBe("DP2820");
     expect(partitionQuoteOptions(x2, walnut, slate, 3)).toBe(
-      "รุ่น DP2820-X2 จำนวน 3 ชุด (= DP2820 6 ชุด วางแบบตัว +), สีท็อป: Walnut, สีผ้าพาร์ทิชั่น: Slate Gray"
+      "รุ่น DP2820-X2 จำนวน 3 ชุด (= DP2820 6 ชุด วางแบบตัว +), สีท็อป: Walnut, สีผ้าพาร์ทิชั่น: Slate Gray (สั่งทำ 25-30 วัน)"
     );
   });
 
@@ -41,6 +42,14 @@ describe("partition desk series", () => {
       partitionCartColor(double, findWood("oak"), slate),
     ].map((c) => c.label_th);
     expect(new Set(labels).size).toBe(3);
+  });
+
+  it("is made to order unless both finishes are the stocked ones", () => {
+    expect(isMadeToOrder(findWood("oak"), findFabric("beige"))).toBe(false);
+    expect(isMadeToOrder(findWood("oak"), slate)).toBe(true);
+    expect(isMadeToOrder(walnut, findFabric("beige"))).toBe(true);
+    expect(partitionCartColor(x2, findWood("oak"), findFabric("beige")).label_th).not.toContain("สั่งทำ");
+    expect(partitionCartColor(x2, walnut, slate).label_th).toContain("สั่งทำ 25-30 วัน");
   });
 
   it("keeps finishes in links and computes room sizes", () => {

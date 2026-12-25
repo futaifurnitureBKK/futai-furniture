@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import {
+  CUSTOM_LEAD_TIME,
   FABRIC_FINISHES,
   PARTITION_MODELS,
   WOOD_FINISHES,
@@ -36,17 +37,19 @@ function LayoutIcon({ layout, active }: { layout: PartitionLayout; active: boole
   );
 }
 
-function Swatches<F extends { id: string; name: { th: string; en: string; zh: string }; fill: string }>({
+function Swatches<F extends { id: string; name: { th: string; en: string; zh: string }; fill: string; ready?: boolean }>({
   title,
   options,
   value,
   onChange,
+  inStock,
   t,
 }: {
   title: string;
   options: F[];
   value: F;
   onChange: (f: F) => void;
+  inStock: boolean;
   t: T;
 }) {
   return (
@@ -66,6 +69,13 @@ function Swatches<F extends { id: string; name: { th: string; en: string; zh: st
           >
             <span className="w-6 h-6 rounded-full border border-black/15" style={{ backgroundColor: o.fill }} />
             <span className="text-[11px] font-semibold text-[#1A1A1A]">{pick(o.name, t)}</span>
+            {o.ready ? (
+              inStock && (
+                <span className="text-[10px] font-medium text-green-700">{t("พร้อมส่ง", "Ready to ship", "现货")}</span>
+              )
+            ) : (
+              <span className="text-[10px] font-medium text-[#7a6040] text-center leading-tight">{pick(CUSTOM_LEAD_TIME, t)}</span>
+            )}
           </button>
         ))}
       </div>
@@ -77,6 +87,7 @@ export function PartitionConfigurator({
   model,
   sku,
   availableSkus,
+  inStock,
   wood,
   fabric,
   onModel,
@@ -89,6 +100,7 @@ export function PartitionConfigurator({
   // the others link to their own product page.
   sku: string;
   availableSkus: string[];
+  inStock: boolean;
   wood: WoodFinish;
   fabric: FabricFinish;
   onModel: (m: PartitionModel) => void;
@@ -141,8 +153,8 @@ export function PartitionConfigurator({
           })}
         </div>
       </div>
-      <Swatches title={t("2. สีท็อปโต๊ะไม้ (Desktop)", "2. Desktop finish", "2. 桌面颜色")} options={WOOD_FINISHES} value={wood} onChange={onWood} t={t} />
-      <Swatches title={t("3. สีผ้าพาร์ทิชั่น (Partition)", "3. Partition fabric", "3. 屏风布料颜色")} options={FABRIC_FINISHES} value={fabric} onChange={onFabric} t={t} />
+      <Swatches title={t("2. สีท็อปโต๊ะไม้ (Desktop)", "2. Desktop finish", "2. 桌面颜色")} options={WOOD_FINISHES} value={wood} onChange={onWood} inStock={inStock} t={t} />
+      <Swatches title={t("3. สีผ้าพาร์ทิชั่น (Partition)", "3. Partition fabric", "3. 屏风布料颜色")} options={FABRIC_FINISHES} value={fabric} onChange={onFabric} inStock={inStock} t={t} />
     </div>
   );
 }

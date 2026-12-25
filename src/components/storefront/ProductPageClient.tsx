@@ -31,9 +31,11 @@ import { SizeBlueprint, parseSizeDims, mmToFeetInches } from "@/components/store
 import { PartitionBlueprint } from "@/components/storefront/PartitionBlueprint";
 import { PartitionConfigurator } from "@/components/storefront/PartitionConfigurator";
 import {
+  CUSTOM_LEAD_TIME,
   findFabric,
   findPartitionModel,
   findWood,
+  isMadeToOrder,
   partitionCartColor,
   partitionQuoteOptions,
   pick,
@@ -126,6 +128,8 @@ export function ProductPageClient({
   const [fabric, setFabric] = useState(() => findFabric(searchParams.get("fabric")));
   // DP2820-X2 is a layout of DP2820, so the page swaps its heading in place.
   const isCross = partitionModel?.id === "DP2820-X2";
+  const madeToOrder =
+    partitionModel !== undefined && product.stock_status === "in_stock" && isMadeToOrder(wood, fabric);
   const displaySku = partitionModel?.id ?? product.sku;
   const displayName = isCross
     ? t("โต๊ะพาร์ทิชั่น 4 ที่นั่ง (แบบตัว +)", "4-Seat Partition Desk (plus cluster)", "屏风办公桌 4人位（十字形）")
@@ -443,8 +447,8 @@ export function ProductPageClient({
               <p className="text-xs font-mono text-[#6B6B6B] bg-[#E8E5E0] px-2 py-1 rounded">
                 {displaySku}
               </p>
-              <span className={`text-xs px-2 py-1 rounded font-medium ${stockColor[product.stock_status]}`}>
-                {stockLabel[product.stock_status]}
+              <span className={`text-xs px-2 py-1 rounded font-medium ${stockColor[madeToOrder ? "on_order" : product.stock_status]}`}>
+                {madeToOrder ? pick(CUSTOM_LEAD_TIME, t) : stockLabel[product.stock_status]}
               </span>
               <button
                 type="button"
@@ -475,6 +479,7 @@ export function ProductPageClient({
                 model={partitionModel}
                 sku={product.sku}
                 availableSkus={familyMembers.map((p) => p.sku)}
+                inStock={product.stock_status === "in_stock"}
                 wood={wood}
                 fabric={fabric}
                 onModel={(m) => {
@@ -966,7 +971,7 @@ export function ProductPageClient({
         open={quoteOpen}
         configuration={
           partitionModel && {
-            label: `${partitionModel.id} · ${pick(wood.name, t)} · ${pick(fabric.name, t)}`,
+            label: `${partitionModel.id} · ${pick(wood.name, t)} · ${pick(fabric.name, t)}${madeToOrder ? ` · ${pick(CUSTOM_LEAD_TIME, t)}` : ""}`,
             unitsPerSet: partitionModel.unitsPerSet,
             describe: (sets) => partitionQuoteOptions(partitionModel, wood, fabric, sets),
           }
